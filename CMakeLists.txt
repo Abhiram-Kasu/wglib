@@ -104,6 +104,13 @@ endif()
 
 add_subdirectory(dawn)
 
+if(EMSCRIPTEN)
+    # The pinned Dawn bindings use std::string without including <string>.
+    # Emscripten 7's libc++ no longer provides that transitive include. Supply
+    # it only to the bindings target so the pinned submodule stays unchanged.
+    target_compile_options(emdawnwebgpu_c PRIVATE "SHELL:-include string")
+endif()
+
 set(WGLIB_CORE_SOURCES
     src/wglib/CoreEngine.cpp
     src/wglib/CoreInput.cpp

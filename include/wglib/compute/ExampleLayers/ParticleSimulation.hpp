@@ -4,6 +4,7 @@
 #include "webgpu/webgpu_cpp.h"
 #include <atomic>
 #include <span>
+#include <vector>
 #include <wglib/CoreInput.hpp>
 #include <wglib/CoreUtil.hpp>
 #include <wglib/compute/ComputeLayer.hpp>

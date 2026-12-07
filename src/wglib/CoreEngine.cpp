@@ -8,6 +8,10 @@
 #ifndef __EMSCRIPTEN__
 #include <webgpu/webgpu_cpp_print.h>
 #endif
+#ifndef __EMSCRIPTEN__
+#include <chrono>
+#include <thread>
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -108,10 +112,19 @@ auto Engine::Start() -> void
 #else
     while (!glfwWindowShouldClose(m_window_manager->window()))
     {
-        const auto currTime = glfwGetTime();
-        const auto delta = currTime - m_last_frame_time;
-        m_last_frame_time = currTime;
+        const auto frameStart = glfwGetTime();
+        const auto delta = frameStart - m_last_frame_time;
+        m_last_frame_time = frameStart;
         update_frame(delta);
+        // Pace the loop when a target frame time is set
+        if (m_target_frame_time > 0.0)
+        {
+            const auto remaining = m_target_frame_time - (glfwGetTime() - frameStart);
+            if (remaining > 0.0)
+            {
+                std::this_thread::sleep_for(std::chrono::duration<double>(remaining));
+            }
+        }
     }
 #endif
 }

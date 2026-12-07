@@ -209,6 +209,10 @@ auto WindowManager::onWindowSizeChanged(GLFWwindow *window, int width, int heigh
     {
         // Recompute using the framebuffer size (handles HiDPI scaling)
         instance->recomputeTransforms();
+        if (instance->m_resize_callback)
+        {
+            instance->m_resize_callback({static_cast<uint32_t>(width), static_cast<uint32_t>(height)});
+        }
     }
     else
     {

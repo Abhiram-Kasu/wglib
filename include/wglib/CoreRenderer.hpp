@@ -66,7 +66,7 @@ class Renderer
 
     Uniforms m_uniforms;
     glm::vec<2, uint32_t> m_screen_size;
-    bool m_uniforms_dirty;
+    bool m_uniforms_dirty{false};
     wgpu::Buffer m_uniform_buffer;
     wgpu::BindGroupLayout m_bind_group_layout;
 
@@ -98,6 +98,13 @@ class Renderer
     auto SetUniforms(const Uniforms &value) -> void
     {
         m_uniforms = value;
+        m_uniforms_dirty = true;
+    }
+
+    auto SetScreenSize(glm::vec<2, uint32_t> size) -> void
+    {
+        m_screen_size = size;
+        m_uniforms.screen_size = size;
         m_uniforms_dirty = true;
     }
 

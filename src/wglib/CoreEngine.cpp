@@ -82,6 +82,12 @@ Engine::Engine(glm::vec<2, uint32_t> size, std::string_view title) : m_window_si
 
     // create computeEngine
     this->m_computeEngine = std::make_unique<compute::ComputeEngine>(m_device);
+
+    // Keep the window size and the renderer's screen_size uniform in sync on resize
+    m_window_manager->OnResize([this](glm::vec<2, uint32_t> size) {
+        m_window_size = size;
+        m_renderer->SetScreenSize(size);
+    });
 }
 
 auto Engine::Start() -> void

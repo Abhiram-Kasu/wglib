@@ -2,10 +2,12 @@
 
 #include "glm/detail/qualifier.hpp"
 #include <cstdint>
+#include <functional>
 #include <glm/common.hpp>
 #include <glm/ext/matrix_uint2x2_sized.hpp>
 #include <glm/glm.hpp>
 #include <string_view>
+#include <utility>
 #include <webgpu/webgpu_cpp.h>
 #ifndef __EMSCRIPTEN__
 #include "GLFW/glfw3.h"
@@ -43,12 +45,20 @@ class WindowManager
     uint32_t m_aspect_numer = 0;
     uint32_t m_aspect_denom = 0;
 
+    // Called with the new window size (screen coordinates) on resize
+    std::function<void(glm::vec<2, uint32_t>)> m_resize_callback;
+
     auto configureSurface() -> void;
     auto recomputeTransforms() -> void;
 
   public:
     auto SetAspectRatio(uint32_t numer, uint32_t denom) -> void;
     auto IsAspectLocked() const -> bool;
+
+    auto OnResize(std::function<void(glm::vec<2, uint32_t>)> callback) -> void
+    {
+        m_resize_callback = std::move(callback);
+    }
 
   private:
     static auto onClick(int, int, int) -> void;

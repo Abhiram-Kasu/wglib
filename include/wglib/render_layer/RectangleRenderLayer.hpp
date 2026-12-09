@@ -22,8 +22,9 @@ class RectangleRenderLayer : public RenderLayer
     wgpu::Buffer m_vertex_buffer;
     bool m_vertex_buffer_dirty{false};
     wgpu::Buffer m_index_buffer;
+    static constexpr uint32_t m_indices[6]{0, 1, 2, 2, 3, 0};
 
-    Vertex m_vertices[6];
+    Vertex m_vertices[4];
 
     bool m_isInitialized{false};
 

@@ -19,7 +19,6 @@ RectangleRenderLayer::RectangleRenderLayer(const glm::vec2 position, const glm::
     calculateVertices();
 }
 
-// TODO use index buffers to make it more efficient
 auto RectangleRenderLayer::InitRes(const wgpu::Device &device, const wgpu::TextureFormat format,
                                    const wgpu::BindGroupLayout &bindGroupLayout) -> void
 {
@@ -27,14 +26,24 @@ auto RectangleRenderLayer::InitRes(const wgpu::Device &device, const wgpu::Textu
         return;
     constexpr wgpu::BufferDescriptor bufferDesc{
         .usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
-        .size = sizeof(Vertex) * 6,
+        .size = sizeof(Vertex) * 4,
         .mappedAtCreation = true,
 
     };
     m_vertex_buffer = device.CreateBuffer(&bufferDesc);
 
-    m_vertex_buffer.WriteMappedRange(0, m_vertices, sizeof(Vertex) * 6);
+    m_vertex_buffer.WriteMappedRange(0, m_vertices, sizeof(Vertex) * 4);
     m_vertex_buffer.Unmap();
+
+    constexpr wgpu::BufferDescriptor indexBufferDesc{
+        .usage = wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst,
+        .size = sizeof(m_indices),
+        .mappedAtCreation = true,
+    };
+    m_index_buffer = device.CreateBuffer(&indexBufferDesc);
+
+    m_index_buffer.WriteMappedRange(0, m_indices, sizeof(m_indices));
+    m_index_buffer.Unmap();
 
     if (!m_render_pipeline)
         initRenderPipeline(device, format, bindGroupLayout);
@@ -51,9 +60,7 @@ auto RectangleRenderLayer::calculateVertices() -> void
     m_vertices[0] = {{x, y}, m_color};         // Bottom-left
     m_vertices[1] = {{x + w, y}, m_color};     // Bottom-right
     m_vertices[2] = {{x + w, y + h}, m_color}; // Top-right
-    m_vertices[3] = {{x, y}, m_color};         // Bottom-left
-    m_vertices[4] = {{x + w, y + h}, m_color}; // Top-right
-    m_vertices[5] = {{x, y + h}, m_color};     // Top-left
+    m_vertices[3] = {{x, y + h}, m_color};     // Top-left
 }
 
 auto RectangleRenderLayer::updateVertexBuffer() -> void
@@ -113,7 +120,8 @@ auto RectangleRenderLayer::Render(wgpu::RenderPassEncoder &renderPassEncoder) co
     assert(m_render_pipeline.has_value() && "Render pipeline not initialized");
     renderPassEncoder.SetPipeline(m_render_pipeline.value());
     renderPassEncoder.SetVertexBuffer(0, m_vertex_buffer);
-    renderPassEncoder.Draw(6);
+    renderPassEncoder.SetIndexBuffer(m_index_buffer, wgpu::IndexFormat::Uint32, 0, sizeof(m_indices));
+    renderPassEncoder.DrawIndexed(6);
 }
 
 auto RectangleRenderLayer::UpdateRes(const wgpu::Device &device) const -> void
@@ -121,7 +129,7 @@ auto RectangleRenderLayer::UpdateRes(const wgpu::Device &device) const -> void
     if (m_vertex_buffer_dirty)
     {
         auto queue = device.GetQueue();
-        queue.WriteBuffer(m_vertex_buffer, 0, m_vertices, sizeof(Vertex) * 6);
+        queue.WriteBuffer(m_vertex_buffer, 0, m_vertices, sizeof(Vertex) * 4);
     }
 }
 

@@ -18,6 +18,7 @@ Renderer::Renderer(const wgpu::Instance &instance, wgpu::Adapter &adapter, wgpu:
     BindUniforms();
     CreateBindGroupLayout();
     CreateAndInitUniformBuffer();
+    CreateBindGroup();
 }
 
 auto Renderer::CreateBindGroupLayout() -> void
@@ -38,6 +39,17 @@ auto Renderer::CreateAndInitUniformBuffer() -> void
         util::createBuffer<Uniforms, wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::Uniform>(m_device, 1, true);
     m_uniform_buffer.WriteMappedRange(0, &m_uniforms, sizeof(Uniforms));
     m_uniform_buffer.Unmap();
+}
+
+auto Renderer::CreateBindGroup() -> void
+{
+    wgpu::BindGroupEntry entry{.binding = 0, .buffer = m_uniform_buffer, .offset = 0, .size = sizeof(Uniforms)};
+    wgpu::BindGroupDescriptor desc{
+        .layout = m_bind_group_layout,
+        .entryCount = 1,
+        .entries = &entry,
+    };
+    m_bind_group = m_device.CreateBindGroup(&desc);
 }
 
 auto Renderer::UpdateUniformBuffer() -> void
@@ -62,14 +74,6 @@ auto Renderer::Render(wgpu::SurfaceTexture &surfaceTexture) -> void
     {
         layer->UpdateRes(m_device);
     }
-
-    wgpu::BindGroupEntry entry{.binding = 0, .buffer = m_uniform_buffer, .offset = 0, .size = sizeof(Uniforms)};
-    wgpu::BindGroupDescriptor desc{
-        .layout = m_bind_group_layout,
-        .entryCount = 1,
-        .entries = &entry,
-    };
-    auto m_bind_group = m_device.CreateBindGroup(&desc);
 
     wgpu::RenderPassColorAttachment attachment{
         .view = surfaceTexture.texture.CreateView(), .loadOp = wgpu::LoadOp::Clear, .storeOp = wgpu::StoreOp::Store};

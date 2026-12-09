@@ -69,6 +69,7 @@ class Renderer
     bool m_uniforms_dirty{false};
     wgpu::Buffer m_uniform_buffer;
     wgpu::BindGroupLayout m_bind_group_layout;
+    wgpu::BindGroup m_bind_group;
 
     auto BindUniforms() -> void;
 
@@ -77,6 +78,8 @@ class Renderer
     auto CreateAndInitUniformBuffer() -> void;
 
     auto CreateBindGroupLayout() -> void;
+
+    auto CreateBindGroup() -> void;
 
   public:
     Renderer(const wgpu::Instance &instance, wgpu::Adapter &adapter, wgpu::Device &device, wgpu::TextureFormat format,

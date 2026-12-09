@@ -82,7 +82,11 @@ Engine::Engine(glm::vec<2, uint32_t> size, std::string_view title) : m_window_si
     //
     this->m_input_manager = std::make_unique<InputManager>(m_window_manager->window());
 
-    this->m_renderer = std::make_unique<Renderer>(m_instance, m_adapter, m_device, m_window_manager->format(), size);
+    // The surface and transforms use the framebuffer size, so the renderer's
+    // screen_size uniform starts from it too, not the requested window size.
+    m_window_size = m_window_manager->GetFramebufferSize();
+    this->m_renderer = std::make_unique<Renderer>(m_instance, m_adapter, m_device, m_window_manager->format(),
+                                                    m_window_size);
 
     // create computeEngine
     this->m_computeEngine = std::make_unique<compute::ComputeEngine>(m_device);

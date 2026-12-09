@@ -45,7 +45,7 @@ class WindowManager
     uint32_t m_aspect_numer = 0;
     uint32_t m_aspect_denom = 0;
 
-    // Called with the new window size (screen coordinates) on resize
+    // Called with the new framebuffer size (physical pixels) on resize
     std::function<void(glm::vec<2, uint32_t>)> m_resize_callback;
 
     auto configureSurface() -> void;
@@ -77,6 +77,12 @@ class WindowManager
     auto window() const -> GLFWwindow *;
 
     auto format() const -> wgpu::TextureFormat;
+
+    // Current framebuffer size in physical pixels (what the surface uses)
+    auto GetFramebufferSize() const -> glm::vec<2, uint32_t>
+    {
+        return m_window_size;
+    }
 
     // Transform getters
     auto GetLogicalToPhysical() const -> glm::mat3;

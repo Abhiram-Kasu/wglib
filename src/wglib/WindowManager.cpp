@@ -204,14 +204,18 @@ auto WindowManager::LogicalToPhysical(const glm::vec2 &l) const -> glm::vec2
 
 auto WindowManager::onWindowSizeChanged(GLFWwindow *window, int width, int height) -> void
 {
-    util::log("New Window Size: {} {}", width, height);
+    (void)width;
+    (void)height;
     if (auto *instance = static_cast<WindowManager *>(glfwGetWindowUserPointer(window)))
     {
         // Recompute using the framebuffer size (handles HiDPI scaling)
         instance->recomputeTransforms();
+        // Report the framebuffer size, not GLFW's window size: the surface,
+        // transforms and renderer all use physical pixels.
+        util::log("New Window Size: {} {}", instance->m_window_size.x, instance->m_window_size.y);
         if (instance->m_resize_callback)
         {
-            instance->m_resize_callback({static_cast<uint32_t>(width), static_cast<uint32_t>(height)});
+            instance->m_resize_callback(instance->m_window_size);
         }
     }
     else

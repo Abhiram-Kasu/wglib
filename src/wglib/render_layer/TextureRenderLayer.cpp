@@ -191,6 +191,7 @@ auto TextureRenderLayer::UpdateRes(const wgpu::Device &device) const -> void
 void TextureRenderLayer::setTexture(wgpu::Texture texture)
 {
     m_texture = std::move(texture);
+    m_textureView = nullptr;
     m_isDirty = true;
 }
 

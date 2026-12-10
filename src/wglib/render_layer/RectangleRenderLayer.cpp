@@ -130,6 +130,7 @@ auto RectangleRenderLayer::UpdateRes(const wgpu::Device &device) const -> void
     {
         auto queue = device.GetQueue();
         queue.WriteBuffer(m_vertex_buffer, 0, m_vertices, sizeof(Vertex) * 4);
+        m_vertex_buffer_dirty = false;
     }
 }
 

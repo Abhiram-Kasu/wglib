@@ -20,7 +20,7 @@ class RectangleRenderLayer : public RenderLayer
     glm::vec3 m_color;
 
     wgpu::Buffer m_vertex_buffer;
-    bool m_vertex_buffer_dirty{false};
+    mutable bool m_vertex_buffer_dirty{false};
     wgpu::Buffer m_index_buffer;
     static constexpr uint32_t m_indices[6]{0, 1, 2, 2, 3, 0};
 

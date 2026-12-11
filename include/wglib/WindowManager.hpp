@@ -69,6 +69,7 @@ class WindowManager
   public:
     WindowManager(uint32_t width, uint32_t height, std::string_view title, wgpu::Instance &instance,
                   wgpu::Device &device, wgpu::Adapter &adapter);
+    ~WindowManager();
 
     auto title() const -> std::string_view;
 

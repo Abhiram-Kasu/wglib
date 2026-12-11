@@ -80,6 +80,14 @@ WindowManager::WindowManager(uint32_t width, uint32_t height, std::string_view t
     glfwSetWindowSizeCallback(m_window, onWindowSizeChanged);
 }
 
+WindowManager::~WindowManager()
+{
+    if (m_window)
+    {
+        glfwDestroyWindow(m_window);
+    }
+}
+
 auto WindowManager::configureSurface() -> void
 {
     wgpu::SurfaceCapabilities capabilities;

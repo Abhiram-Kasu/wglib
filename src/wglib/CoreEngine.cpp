@@ -114,6 +114,8 @@ auto Engine::Start() -> void
         },
         this, 0, true);
 #else
+    // Seed so the first delta is a frame time, not time since glfwInit
+    m_last_frame_time = glfwGetTime();
     while (!glfwWindowShouldClose(m_window_manager->window()))
     {
         const auto frameStart = glfwGetTime();

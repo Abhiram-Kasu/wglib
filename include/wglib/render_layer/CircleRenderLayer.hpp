@@ -33,8 +33,8 @@ class CircleRenderLayer : public render_layers::RenderLayer
     bool m_isInitialized{false};
 
     auto calculateVertices() -> void;
-    static std::optional<wgpu::RenderPipeline> m_render_pipeline;
-    static auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
+    std::optional<wgpu::RenderPipeline> m_render_pipeline;
+    auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
 
   public:
     CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 color, uint32_t resolution = DEFAULT_RESOLUTION);

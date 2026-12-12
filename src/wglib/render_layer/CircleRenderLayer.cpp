@@ -13,8 +13,6 @@
 namespace wglib::render_layers
 {
 
-std::optional<wgpu::RenderPipeline> CircleRenderLayer::m_render_pipeline{std::nullopt};
-
 CircleRenderLayer::CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 color, uint32_t resolution)
     : m_origin(origin), m_radius(radius), m_color(color), m_resolution(resolution)
 {
@@ -33,8 +31,6 @@ auto CircleRenderLayer::Render(wgpu::RenderPassEncoder &renderPassEncoder) const
 auto CircleRenderLayer::initRenderPipeline(const wgpu::Device &device, wgpu::TextureFormat format,
                                            const wgpu::BindGroupLayout &bindGroupLayout) -> void
 {
-    if (m_render_pipeline.has_value())
-        return;
     const auto shaderCode = wglib::util::readFile(wglib::util::shaderPath("default.wgsl"));
     wgpu::ShaderSourceWGSL wgsl{{.code = shaderCode.c_str()}};
     wgpu::ShaderModuleDescriptor shaderModuleDescriptor{.nextInChain = &wgsl};
@@ -110,8 +106,7 @@ auto CircleRenderLayer::InitRes(const wgpu::Device &device, wgpu::TextureFormat 
     }
     m_index_buffer.Unmap();
 
-    if (not m_render_pipeline)
-        initRenderPipeline(device, format, bindGroupLayout);
+    initRenderPipeline(device, format, bindGroupLayout);
 
     m_isInitialized = true;
 }

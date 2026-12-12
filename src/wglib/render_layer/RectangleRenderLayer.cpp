@@ -11,8 +11,6 @@
 
 namespace wglib::render_layers
 {
-std::optional<wgpu::RenderPipeline> RectangleRenderLayer::m_render_pipeline{std::nullopt};
-
 RectangleRenderLayer::RectangleRenderLayer(const glm::vec2 position, const glm::vec2 size, const glm::vec3 color)
     : m_size(size), m_position(position), m_color(color), m_vertices{}
 {
@@ -45,8 +43,7 @@ auto RectangleRenderLayer::InitRes(const wgpu::Device &device, const wgpu::Textu
     m_index_buffer.WriteMappedRange(0, m_indices, sizeof(m_indices));
     m_index_buffer.Unmap();
 
-    if (!m_render_pipeline)
-        initRenderPipeline(device, format, bindGroupLayout);
+    initRenderPipeline(device, format, bindGroupLayout);
 
     m_isInitialized = true;
 }

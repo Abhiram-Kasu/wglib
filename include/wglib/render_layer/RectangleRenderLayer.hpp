@@ -13,7 +13,7 @@ namespace wglib::render_layers
 class RectangleRenderLayer : public RenderLayer
 {
   private:
-    static std::optional<wgpu::RenderPipeline> m_render_pipeline;
+    std::optional<wgpu::RenderPipeline> m_render_pipeline;
 
     glm::vec2 m_size;
     glm::vec2 m_position;
@@ -32,7 +32,7 @@ class RectangleRenderLayer : public RenderLayer
 
     auto updateVertexBuffer() -> void;
 
-    static auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
+    auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
 
   public:
     RectangleRenderLayer(glm::vec2 position, glm::vec2 size, glm::vec3 color);

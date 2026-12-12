@@ -148,6 +148,7 @@ auto Engine::update_frame(double delta) -> void
     }
     m_computeEngine->Compute(*this);
     render();
+    m_input_manager->update();
 }
 
 auto Engine::render() -> void

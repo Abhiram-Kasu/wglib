@@ -295,7 +295,7 @@ auto ParticleSimulationLayer::reallocBuffers(const wgpu::Device &device, const w
 auto ParticleSimulationLayer::runLogic(const InputManager &manager, wgpu::CommandEncoder &encoder,
                                        const wgpu::Device &device) -> void
 {
-    if (manager.get_cursor_down(InputManager::MouseButton::Left))
+    if (manager.get_cursor_pressed(InputManager::MouseButton::Left))
     {
 
         constexpr auto kNumBallsToSpawn = 50uz;

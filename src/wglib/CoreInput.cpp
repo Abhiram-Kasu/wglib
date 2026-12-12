@@ -52,4 +52,20 @@ auto InputManager::get_cursor_up(MouseButton mouse_button) const noexcept -> boo
     return glfwGetMouseButton(m_window_handle, static_cast<int>(mouse_button)) == GLFW_RELEASE;
 }
 
+auto InputManager::get_cursor_pressed(MouseButton mouse_button) const noexcept -> bool
+{
+    return get_cursor_down(mouse_button) && !m_prev_down[static_cast<size_t>(mouse_button)];
+}
+
+auto InputManager::get_cursor_released(MouseButton mouse_button) const noexcept -> bool
+{
+    return get_cursor_up(mouse_button) && m_prev_down[static_cast<size_t>(mouse_button)];
+}
+
+auto InputManager::update() noexcept -> void
+{
+    m_prev_down[static_cast<size_t>(MouseButton::Left)] = get_cursor_down(MouseButton::Left);
+    m_prev_down[static_cast<size_t>(MouseButton::Right)] = get_cursor_down(MouseButton::Right);
+}
+
 } // namespace wglib

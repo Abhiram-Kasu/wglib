@@ -24,16 +24,16 @@ auto ComputeEngine::Compute(Engine &engine) -> void
         queue.OnSubmittedWorkDone(wgpu::CallbackMode::AllowProcessEvents,
                                   [callback = std::move(task.onComplete), keepAlive = std::move(task.layer)](
                                       wgpu::QueueWorkDoneStatus status, wgpu::StringView error) {
-                                      if (status == wgpu::QueueWorkDoneStatus::Success)
-                                      {
-                                          if (callback)
-                                          {
-                                              callback();
-                                          }
-                                      }
-                                      else
+                                      if (status != wgpu::QueueWorkDoneStatus::Success)
                                       {
                                           util::log("Compute work failed: {}", error.data);
+                                      }
+                                      // Always complete: callers gate on this callback to
+                                      // reset their in-flight flag, so dropping it on
+                                      // failure stalls them permanently
+                                      if (callback)
+                                      {
+                                          callback();
                                       }
                                   });
     }

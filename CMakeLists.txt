@@ -254,6 +254,8 @@ if(WGLIB_BUILD_EXAMPLES)
 
     if(EMSCRIPTEN)
         set_target_properties(wglib_demo PROPERTIES SUFFIX ".html")
+        set_property(TARGET wglib_demo APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/shell.html")
         target_link_options(wglib_demo PRIVATE
             "-sEXPORTED_FUNCTIONS=_main,_get_argc,_glfwSetWindowSize,_get_window_height,_get_window_width"
             "-sEXPORTED_RUNTIME_METHODS=callMain"

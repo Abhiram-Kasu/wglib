@@ -18,6 +18,7 @@ CircleRenderLayer::CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 c
 {
     assert(m_resolution >= 3 && "Resolution must be at least 3 to form a circle");
     calculateVertices();
+    calculateIndices();
 }
 
 auto CircleRenderLayer::Render(wgpu::RenderPassEncoder &renderPassEncoder) const -> void
@@ -167,7 +168,10 @@ auto CircleRenderLayer::calculateVertices() -> void
         float y = m_radius * sin(angle) + m_origin.y;
         m_vertices.push_back({glm::vec2(x, y), m_color});
     }
+}
 
+auto CircleRenderLayer::calculateIndices() -> void
+{
     m_indices.reserve(m_resolution * 3);
     m_indices.clear();
 
@@ -221,6 +225,7 @@ auto CircleRenderLayer::setResolution(uint32_t resolution) -> void
     m_resolution = resolution;
     m_index_buffer_dirty = m_vertex_buffer_dirty = true;
     calculateVertices();
+    calculateIndices();
 }
 
 auto CircleRenderLayer::getColor() const -> glm::vec3

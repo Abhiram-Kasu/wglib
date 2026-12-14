@@ -83,7 +83,10 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
         indices.size() > std::numeric_limits<uint32_t>::max() ||
         vertices.size() > m_limits->max_buffer_size / sizeof(MeshVertex) ||
         indices.size() > m_limits->max_buffer_size / sizeof(uint32_t) ||
-        std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }))
+        std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
+        std::ranges::any_of(vertices, [](const MeshVertex &vertex) {
+            return std::ranges::any_of(vertex.position, [](float component) { return !std::isfinite(component); });
+        }))
     {
         util::log("Invalid 3D mesh vertex or index data");
         return {};

@@ -289,6 +289,16 @@ UpdateRes(const wgpu::Device&)
 
 ### Drawing 3D meshes
 
+The [standalone pyramid example](examples/mesh3d/main.cpp) uses only the core library. It uploads one indexed mesh, sets a camera, and draws the mesh with a rotating model matrix.
+
+```bash
+cmake --build build --target wglib_mesh_example --parallel
+./build/examples/mesh3d/wglib_mesh_example
+```
+
+For WebAssembly, build `wglib_mesh_example` in `build_web` and serve that directory as above. Open `/examples/mesh3d/wglib_mesh_example.html`.
+
+
 Create a mesh once from triangle-list vertices and 32-bit indices. An invalid mesh returns an empty handle. A valid handle can be shared by multiple draws on the same device.
 
 ```cpp
@@ -302,7 +312,7 @@ engine.OnUpdate([&](float) {
 });
 ```
 
-Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
+Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
 
 ## Compute layers
 

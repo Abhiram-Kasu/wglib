@@ -26,23 +26,42 @@ class MeshRenderer
   private:
     struct DrawItem
     {
-        MeshHandle mesh;
+        std::shared_ptr<const MeshHandle::Mesh> mesh;
         glm::mat4 model;
     };
 
+    struct DepthTarget
+    {
+        uint32_t width;
+        uint32_t height;
+        wgpu::Texture texture;
+        wgpu::TextureView view;
+    };
+
+    struct MeshLimits
+    {
+        uint64_t max_buffer_size;
+        uint32_t uniform_stride;
+    };
+
+    struct DrawBuffer
+    {
+        uint64_t capacity;
+        wgpu::Buffer buffer;
+        wgpu::BindGroup bind_group;
+    };
+
     const wgpu::Device &m_device;
-    std::optional<wgpu::Limits> m_limits;
-    std::optional<Camera3D> m_camera;
+    std::optional<MeshLimits> m_limits;
+    std::optional<glm::mat4> m_square_view_projection;
     bool m_reported_missing_camera = false;
     std::vector<DrawItem> m_draws;
 
-    wgpu::Texture m_depth_texture;
-    wgpu::TextureView m_depth_view;
+    std::optional<DepthTarget> m_depth;
     wgpu::TextureFormat m_color_format = wgpu::TextureFormat::Undefined;
     wgpu::RenderPipeline m_pipeline;
     wgpu::BindGroupLayout m_draw_layout;
-    wgpu::Buffer m_uniform_buffer;
-    wgpu::BindGroup m_draw_bind_group;
+    std::optional<DrawBuffer> m_draw_buffer;
     std::vector<std::byte> m_uniform_data;
 
     auto PreparePipeline(wgpu::TextureFormat format) -> void;

@@ -253,31 +253,43 @@ if(WGLIB_BUILD_EXAMPLES)
     add_executable(wglib_demo examples/desktop/main.cpp)
     target_link_libraries(wglib_demo PRIVATE wglib::wglib wglib::examples)
 
-    if(EMSCRIPTEN)
-        set_target_properties(wglib_demo PROPERTIES SUFFIX ".html")
-        set_property(TARGET wglib_demo APPEND PROPERTY LINK_DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/shell.html"
+    add_executable(wglib_mesh_example examples/mesh3d/main.cpp)
+    target_link_libraries(wglib_mesh_example PRIVATE wglib::wglib)
+    set_target_properties(wglib_mesh_example PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/examples/mesh3d")
+
+    foreach(WGLIB_EXAMPLE_TARGET IN ITEMS wglib_demo wglib_mesh_example)
+        set_property(TARGET ${WGLIB_EXAMPLE_TARGET} APPEND PROPERTY LINK_DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/shaders/mesh3d.wgsl")
+        add_custom_command(TARGET ${WGLIB_EXAMPLE_TARGET} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${CMAKE_CURRENT_SOURCE_DIR}/shaders
+                $<TARGET_FILE_DIR:${WGLIB_EXAMPLE_TARGET}>/shaders
+            COMMENT "Copying wglib shaders next to the example"
+        )
+        if(EMSCRIPTEN)
+            set_target_properties(${WGLIB_EXAMPLE_TARGET} PROPERTIES SUFFIX ".html")
+            target_link_options(${WGLIB_EXAMPLE_TARGET} PRIVATE
+                "-sNO_EXIT_RUNTIME=1"
+                "-sASYNCIFY=1"
+                "-sUSE_GLFW=3"
+                "-sALLOW_MEMORY_GROWTH=1"
+                "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/shaders@/src/shaders"
+            )
+        endif()
+    endforeach()
+
+    if(EMSCRIPTEN)
+        set_property(TARGET wglib_demo APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/shell.html")
         target_link_options(wglib_demo PRIVATE
             "-sEXPORTED_FUNCTIONS=_main,_get_argc,_glfwSetWindowSize,_get_window_height,_get_window_width"
             "-sEXPORTED_RUNTIME_METHODS=callMain"
-            "-sNO_EXIT_RUNTIME=1"
-            "-sASYNCIFY=1"
-            "-sUSE_GLFW=3"
-            "-sALLOW_MEMORY_GROWTH=1"
             "-sTEXTDECODER=2"
-            "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/shaders@/src/shaders"
             "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/shell.html"
             "-sUSE_FREETYPE=1" # Added for Emscripten FreeType support
         )
     endif()
-
-    add_custom_command(TARGET wglib_demo POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_CURRENT_SOURCE_DIR}/shaders
-            $<TARGET_FILE_DIR:wglib_demo>/shaders
-        COMMENT "Copying wglib shaders next to the example"
-    )
 endif()
 
 if(WGLIB_BUILD_TESTS)

@@ -98,8 +98,9 @@ class Renderer
         m_render_layers.push_back(renderLayer.getLayer());
     }
 
-    auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle;
-    auto SetCamera(const Camera3D &camera) -> bool;
+    [[nodiscard]] auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
+        -> MeshHandle;
+    [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
     auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void;
 
     auto Render(wgpu::SurfaceTexture &) -> void;

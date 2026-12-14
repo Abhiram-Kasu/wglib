@@ -1,6 +1,7 @@
 #include "MeshRenderer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -9,6 +10,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <limits>
 #include <numbers>
+#include <type_traits>
 #include <utility>
 #include <wglib/CoreUtil.hpp>
 
@@ -17,14 +19,42 @@ namespace wglib
 namespace
 {
 constexpr auto depth_format = wgpu::TextureFormat::Depth24Plus;
-constexpr uint32_t mvp_size = 16 * sizeof(float);
+using ClipTransform = std::array<float, 16>;
+constexpr uint32_t mvp_size = sizeof(ClipTransform);
 static_assert(sizeof(float) == 4);
+static_assert(std::is_standard_layout_v<MeshVertex> && std::is_trivially_copyable_v<MeshVertex>);
 static_assert(sizeof(MeshVertex) == 24);
 static_assert(offsetof(MeshVertex, position) == 0 && offsetof(MeshVertex, color) == 12);
 
-auto finite(glm::vec3 v) -> bool
+auto SquareViewProjection(const Camera3D &camera) -> std::optional<glm::mat4>
 {
-    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+    if (!(camera.fov_y > 0.0f && camera.fov_y < std::numbers::pi_v<float>) ||
+        !(camera.near_plane > 0.0f && camera.far_plane > camera.near_plane && std::isfinite(camera.far_plane)))
+        return std::nullopt;
+
+    // Normalize in double precision first so the basis test is independent of vector lengths.
+    const glm::dvec3 eye{camera.eye};
+    const glm::dvec3 direction = glm::dvec3{camera.target} - eye;
+    const glm::dvec3 up{camera.up};
+    const double direction_length = glm::length(direction);
+    const double up_length = glm::length(up);
+    if (!(direction_length > 0.0 && std::isfinite(direction_length) && up_length > 0.0 && std::isfinite(up_length)))
+        return std::nullopt;
+
+    const auto forward = direction / direction_length;
+    const double basis_sine = glm::length(glm::cross(forward, up / up_length));
+    constexpr auto min_basis_sine = std::numeric_limits<float>::epsilon();
+    if (basis_sine <= min_basis_sine)
+        return std::nullopt;
+
+    const auto projection = glm::perspectiveRH_ZO<double>(camera.fov_y, 1.0, camera.near_plane, camera.far_plane);
+    const auto square = projection * glm::lookAtRH(eye, glm::dvec3{camera.target}, up);
+    const std::span coefficients{glm::value_ptr(square), 16};
+    if (std::ranges::any_of(coefficients, [](double value) {
+            return !std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max();
+        }))
+        return std::nullopt;
+    return glm::mat4{square};
 }
 } // namespace
 
@@ -39,8 +69,11 @@ struct MeshHandle::Mesh
 MeshRenderer::MeshRenderer(const wgpu::Device &device) : m_device(device)
 {
     wgpu::Limits limits{};
-    if (m_device.GetLimits(&limits))
-        m_limits = limits;
+    if (m_device.GetLimits(&limits) && limits.minUniformBufferOffsetAlignment != 0)
+    {
+        const auto alignment = limits.minUniformBufferOffsetAlignment;
+        m_limits.emplace(limits.maxBufferSize, util::divCeil(mvp_size, alignment) * alignment);
+    }
 }
 
 auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
@@ -48,8 +81,8 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
 {
     if (!m_limits || vertices.empty() || indices.empty() || indices.size() % 3 != 0 ||
         indices.size() > std::numeric_limits<uint32_t>::max() ||
-        vertices.size() > m_limits->maxBufferSize / sizeof(MeshVertex) ||
-        indices.size() > m_limits->maxBufferSize / sizeof(uint32_t) ||
+        vertices.size() > m_limits->max_buffer_size / sizeof(MeshVertex) ||
+        indices.size() > m_limits->max_buffer_size / sizeof(uint32_t) ||
         std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }))
     {
         util::log("Invalid 3D mesh vertex or index data");
@@ -79,23 +112,14 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
 
 auto MeshRenderer::SetCamera(const Camera3D &camera) -> bool
 {
-    const auto direction = camera.target - camera.eye;
-    const float direction_length = glm::length(direction);
-    const float up_length = glm::length(camera.up);
-    const auto right = glm::cross(direction, camera.up);
-    const float right_length = glm::length(right);
-    if (!finite(camera.eye) || !finite(camera.target) || !finite(camera.up) || !std::isfinite(direction_length) ||
-        direction_length <= 0.0f || !std::isfinite(up_length) || up_length <= 0.0f || !std::isfinite(right_length) ||
-        right_length <= 0.0f || !(camera.fov_y > 0.0f && camera.fov_y < std::numbers::pi_v<float>) ||
-        !(camera.near_plane > 0.0f && camera.far_plane > camera.near_plane && std::isfinite(camera.far_plane)))
+    auto view_projection = SquareViewProjection(camera);
+    if (!view_projection)
     {
-        m_camera.reset();
-        m_reported_missing_camera = true;
         util::log("Invalid 3D camera");
         return false;
     }
 
-    m_camera = camera;
+    m_square_view_projection = std::move(view_projection);
     m_reported_missing_camera = false;
     return true;
 }
@@ -107,7 +131,7 @@ auto MeshRenderer::Draw(const MeshHandle &mesh, const glm::mat4 &model) -> void
         util::log("3D draw requires a mesh from this device");
         return;
     }
-    m_draws.push_back({mesh, model});
+    m_draws.push_back({mesh.m_mesh, model});
 }
 
 auto MeshRenderer::Clear() -> void
@@ -120,7 +144,7 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
 {
     if (m_draws.empty())
         return false;
-    if (!m_camera)
+    if (!m_square_view_projection)
     {
         if (!m_reported_missing_camera)
         {
@@ -132,10 +156,15 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
 
     const auto width = target.GetWidth();
     const auto height = target.GetHeight();
-    const auto &camera = *m_camera;
-    const auto projection = glm::perspectiveRH_ZO(camera.fov_y, static_cast<float>(width) / static_cast<float>(height),
-                                                  camera.near_plane, camera.far_plane);
-    const auto view_projection = projection * glm::lookAtRH(camera.eye, camera.target, camera.up);
+    if (width == 0 || height == 0)
+        return false;
+
+    // Aspect ratio only scales clip-space X. Keep the camera's square-aspect matrix
+    // until the caller changes the camera.
+    auto view_projection = *m_square_view_projection;
+    const float inverse_aspect = static_cast<float>(height) / static_cast<float>(width);
+    for (glm::length_t column = 0; column < 4; ++column)
+        view_projection[column].x *= inverse_aspect;
 
     PreparePipeline(target.GetFormat());
     const auto stride = UploadDraws(view_projection);
@@ -145,7 +174,7 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
 
     const wgpu::RenderPassColorAttachment color{
         .view = view, .loadOp = wgpu::LoadOp::Clear, .storeOp = wgpu::StoreOp::Store};
-    const wgpu::RenderPassDepthStencilAttachment depth{.view = m_depth_view,
+    const wgpu::RenderPassDepthStencilAttachment depth{.view = m_depth->view,
                                                        .depthLoadOp = wgpu::LoadOp::Clear,
                                                        .depthStoreOp = wgpu::StoreOp::Discard,
                                                        .depthClearValue = 1.0f};
@@ -154,13 +183,18 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
     auto pass = encoder.BeginRenderPass(&desc);
     pass.SetPipeline(m_pipeline);
     uint32_t offset = 0;
+    const MeshHandle::Mesh *bound_mesh = nullptr;
     for (const auto &draw : m_draws)
     {
-        const auto &mesh = *draw.mesh.m_mesh;
-        pass.SetBindGroup(0, m_draw_bind_group, 1, &offset);
-        pass.SetVertexBuffer(0, mesh.vertices);
-        pass.SetIndexBuffer(mesh.indices, wgpu::IndexFormat::Uint32);
-        pass.DrawIndexed(mesh.index_count);
+        const auto *mesh = draw.mesh.get();
+        if (mesh != bound_mesh)
+        {
+            pass.SetVertexBuffer(0, mesh->vertices);
+            pass.SetIndexBuffer(mesh->indices, wgpu::IndexFormat::Uint32);
+            bound_mesh = mesh;
+        }
+        pass.SetBindGroup(0, m_draw_buffer->bind_group, 1, &offset);
+        pass.DrawIndexed(mesh->index_count);
         offset += stride;
     }
 
@@ -212,13 +246,14 @@ auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format) -> void
 
 auto MeshRenderer::PrepareDepth(uint32_t width, uint32_t height) -> void
 {
-    if (m_depth_texture && m_depth_texture.GetWidth() == width && m_depth_texture.GetHeight() == height)
+    if (m_depth && m_depth->width == width && m_depth->height == height)
         return;
 
     const wgpu::TextureDescriptor desc{
         .usage = wgpu::TextureUsage::RenderAttachment, .size = {width, height, 1}, .format = depth_format};
-    m_depth_texture = m_device.CreateTexture(&desc);
-    m_depth_view = m_depth_texture.CreateView();
+    auto texture = m_device.CreateTexture(&desc);
+    auto view = texture.CreateView();
+    m_depth.emplace(width, height, std::move(texture), std::move(view));
 }
 
 auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
@@ -226,10 +261,9 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
     if (!m_limits)
         return 0;
 
-    const uint32_t alignment = m_limits->minUniformBufferOffsetAlignment;
-    const auto stride = util::divCeil(mvp_size, alignment) * alignment;
+    const auto stride = m_limits->uniform_stride;
     const auto max_bytes = std::min<uint64_t>(
-        m_limits->maxBufferSize, std::min<uint64_t>(std::numeric_limits<uint32_t>::max(), m_uniform_data.max_size()));
+        m_limits->max_buffer_size, std::min<uint64_t>(std::numeric_limits<uint32_t>::max(), m_uniform_data.max_size()));
     if (m_draws.size() > max_bytes / stride)
     {
         util::log("3D draw data exceeds the uniform upload capacity");
@@ -237,15 +271,16 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
     }
 
     const uint64_t size = static_cast<uint64_t>(stride) * m_draws.size();
-    if (!m_uniform_buffer || m_uniform_buffer.GetSize() < size)
+    if (!m_draw_buffer || m_draw_buffer->capacity < size)
     {
-        const uint64_t previous_size = m_uniform_buffer ? m_uniform_buffer.GetSize() : 0;
+        const uint64_t previous_size = m_draw_buffer ? m_draw_buffer->capacity : 0;
         const wgpu::BufferDescriptor desc{.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
                                           .size = std::max(size, std::min(previous_size * 2, max_bytes))};
-        m_uniform_buffer = m_device.CreateBuffer(&desc);
-        const wgpu::BindGroupEntry entry{.binding = 0, .buffer = m_uniform_buffer, .size = mvp_size};
+        auto buffer = m_device.CreateBuffer(&desc);
+        const wgpu::BindGroupEntry entry{.binding = 0, .buffer = buffer, .size = mvp_size};
         const wgpu::BindGroupDescriptor bind_desc{.layout = m_draw_layout, .entryCount = 1, .entries = &entry};
-        m_draw_bind_group = m_device.CreateBindGroup(&bind_desc);
+        auto bind_group = m_device.CreateBindGroup(&bind_desc);
+        m_draw_buffer.emplace(desc.size, std::move(buffer), std::move(bind_group));
     }
 
     m_uniform_data.resize(static_cast<size_t>(size));
@@ -256,7 +291,7 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
         std::memcpy(m_uniform_data.data() + offset, glm::value_ptr(mvp), mvp_size);
         offset += stride;
     }
-    m_device.GetQueue().WriteBuffer(m_uniform_buffer, 0, m_uniform_data.data(), size);
+    m_device.GetQueue().WriteBuffer(m_draw_buffer->buffer, 0, m_uniform_data.data(), size);
     return stride;
 }
 } // namespace wglib

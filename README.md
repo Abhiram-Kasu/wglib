@@ -1,6 +1,6 @@
 # wglib
 
-[Try the live WebAssembly demo](https://syrup.abhiram-kasu.workers.dev/r/wglib) — use the numbered controls at the top to switch examples.
+[Try the live WebAssembly demo](https://syrup.abhiram-kasu.workers.dev/r/wglib) — use the mode controls at the top to switch examples.
 
 wglib is a C++23 library for building 2D graphics, 3D mesh rendering, and GPU-compute applications with WebGPU. The same public API can target a native desktop window or WebAssembly in a browser.
 
@@ -94,7 +94,7 @@ cd build_web
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select mode **6** for the 3D demo or **7** for the primitive gallery.
+Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select **3D meshes** for the rotating cubes or **3D primitives** for the shape gallery.
 
 ## Use wglib from another CMake project
 

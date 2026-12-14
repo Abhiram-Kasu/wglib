@@ -320,7 +320,7 @@ Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The cam
 Include `<wglib/three_d/Primitives.hpp>` to generate indexed triangle lists.
 
 ```cpp
-const auto geometry = wglib::primitives::MakeCube(1.0f, glm::vec3{0.2f, 0.7f, 0.9f});
+const auto geometry = wglib::three_d::MakeCube(1.0f, glm::vec3{0.2f, 0.7f, 0.9f});
 const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
 ```
 

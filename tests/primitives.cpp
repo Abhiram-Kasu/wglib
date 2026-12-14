@@ -6,7 +6,7 @@
 
 namespace
 {
-using wglib::primitives::MeshData;
+using wglib::three_d::MeshData;
 
 auto position(const MeshData &mesh, uint32_t index) -> glm::vec3
 {
@@ -32,7 +32,7 @@ auto outward_winding(const MeshData &mesh) -> bool
 
 auto cube_is_valid() -> bool
 {
-    using wglib::primitives::MakeCube;
+    using wglib::three_d::MakeCube;
     const glm::vec3 color{0.25f, 0.5f, 0.75f};
     const auto mesh = MakeCube(4.0f, color);
     if (mesh.vertices.size() != 24 || mesh.indices.size() != 36)
@@ -51,7 +51,7 @@ auto cube_is_valid() -> bool
 
 auto sphere_is_valid() -> bool
 {
-    using wglib::primitives::MakeSphere;
+    using wglib::three_d::MakeSphere;
     constexpr uint32_t slices = 17;
     constexpr uint32_t stacks = 9;
     constexpr float radius = 2.0f;
@@ -72,7 +72,7 @@ auto sphere_is_valid() -> bool
 
 auto plane_is_valid() -> bool
 {
-    using wglib::primitives::MakePlane;
+    using wglib::three_d::MakePlane;
     const auto plane = MakePlane({6.0f, 4.0f});
     if (plane.vertices.size() != 4 || plane.indices != std::vector<uint32_t>{0, 1, 2, 0, 2, 3})
         return false;
@@ -95,7 +95,7 @@ auto plane_is_valid() -> bool
 
 auto triangle_is_valid() -> bool
 {
-    using wglib::primitives::MakeTriangle;
+    using wglib::three_d::MakeTriangle;
     const std::array<wglib::MeshVertex, 3> vertices{{
         {{0.0f, 0.0f, 2.0f}, {1.0f, 0.0f, 0.0f}},
         {{1.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}},

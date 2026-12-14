@@ -7,7 +7,7 @@
 #include <vector>
 #include <wglib/three_d/Mesh.hpp>
 
-namespace wglib::primitives
+namespace wglib::three_d
 {
 // CPU-side triangle-list data. Upload it once with Engine::CreateMesh.
 struct MeshData
@@ -32,4 +32,4 @@ struct MeshData
 // Vertex order determines which side faces the viewer. Degenerate positions return empty geometry.
 [[nodiscard]] auto MakeTriangle(const std::array<MeshVertex, 3> &vertices) -> MeshData;
 [[nodiscard]] auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color = glm::vec3{1.0f}) -> MeshData;
-} // namespace wglib::primitives
+} // namespace wglib::three_d

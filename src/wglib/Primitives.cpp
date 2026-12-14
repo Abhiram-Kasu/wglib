@@ -6,7 +6,7 @@
 #include <limits>
 #include <numbers>
 
-namespace wglib::primitives
+namespace wglib::three_d
 {
 auto MakeCube(float size, glm::vec3 color) -> MeshData
 {
@@ -146,4 +146,4 @@ auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color) -> Mes
     }};
     return MakeTriangle(vertices);
 }
-} // namespace wglib::primitives
+} // namespace wglib::three_d

@@ -235,7 +235,7 @@ auto runMeshExample() -> void
         {0.7f, 0.5f, 0.95f},
         {0.35f, 0.75f, 0.4f},
     }};
-    const auto geometry = wglib::primitives::MakeCube(1.0f, colors);
+    const auto geometry = wglib::three_d::MakeCube(1.0f, colors);
     const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
     if (!cube || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.2f}}))
         return;
@@ -256,7 +256,7 @@ auto runMeshExample() -> void
 
 auto runPrimitiveExample() -> void
 {
-    namespace shapes = wglib::primitives;
+    namespace shapes = wglib::three_d;
     wglib::Engine engine({960, 640}, "3D primitives");
     engine_window_size = engine.GetWindowSize();
     const auto upload = [&engine](const shapes::MeshData &shape) {

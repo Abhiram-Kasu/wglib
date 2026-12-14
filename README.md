@@ -325,6 +325,8 @@ const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
 
 Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An overload accepts six face colors in +Z, −Z, −X, +X, +Y, −Y order.
 
+`MakeSphere(radius, color, slices, stacks)` creates a sphere centered at the origin with poles on Y. Use at least three slices and two stacks. Fewer subdivisions reduce its vertex and triangle counts.
+
 ## Compute layers
 
 Compute layers are typed around their callback result. Initialize a layer once, then queue it whenever work should run:

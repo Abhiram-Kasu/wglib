@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
+#include <numbers>
 
 namespace wglib::primitives
 {
@@ -47,6 +49,58 @@ auto MakeCube(float size, const std::array<glm::vec3, 6> &face_colors) -> MeshDa
         for (const auto corner : faces[face])
             mesh.vertices.push_back({corners[corner], {color.r, color.g, color.b}});
         mesh.indices.insert(mesh.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+    }
+    return mesh;
+}
+
+auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks) -> MeshData
+{
+    if (!std::isfinite(radius) || radius <= 0.0f || slices < 3 || stacks < 2)
+        return {};
+
+    const uint64_t ring_vertices = static_cast<uint64_t>(slices) * (stacks - 1);
+    // There are two triangles per slice between rings, and one per slice at each cap.
+    if (ring_vertices > std::numeric_limits<uint32_t>::max() / 6)
+        return {};
+
+    MeshData mesh;
+    if (ring_vertices + 2 > mesh.vertices.max_size() || ring_vertices * 6 > mesh.indices.max_size())
+        return {};
+
+    mesh.vertices.reserve(static_cast<size_t>(ring_vertices + 2));
+    mesh.indices.reserve(static_cast<size_t>(ring_vertices * 6));
+    const std::array rgb{color.r, color.g, color.b};
+    mesh.vertices.push_back({{0.0f, radius, 0.0f}, rgb});
+    const double stack_step = std::numbers::pi / stacks;
+    const double slice_step = 2.0 * std::numbers::pi / slices;
+    for (uint32_t stack = 1; stack < stacks; ++stack)
+    {
+        const double inclination = stack * stack_step;
+        const double ring_radius = radius * std::sin(inclination);
+        const auto y = static_cast<float>(radius * std::cos(inclination));
+        for (uint32_t slice = 0; slice < slices; ++slice)
+        {
+            const double longitude = slice * slice_step;
+            mesh.vertices.push_back({{static_cast<float>(ring_radius * std::cos(longitude)), y,
+                                      static_cast<float>(ring_radius * std::sin(longitude))},
+                                     rgb});
+        }
+    }
+    const auto south_pole = static_cast<uint32_t>(mesh.vertices.size());
+    mesh.vertices.push_back({{0.0f, -radius, 0.0f}, rgb});
+
+    const auto last_ring = south_pole - slices;
+    for (uint32_t slice = 0; slice < slices; ++slice)
+    {
+        const auto next = (slice + 1) % slices;
+        mesh.indices.insert(mesh.indices.end(), {0, 1 + next, 1 + slice});
+        for (uint32_t ring = 1; ring < last_ring; ring += slices)
+        {
+            const auto a = ring + slice;
+            const auto b = ring + next;
+            mesh.indices.insert(mesh.indices.end(), {a, b, a + slices, b, b + slices, a + slices});
+        }
+        mesh.indices.insert(mesh.indices.end(), {south_pole, last_ring + slice, last_ring + next});
     }
     return mesh;
 }

@@ -1,3 +1,4 @@
+#include <cmath>
 #include <glm/geometric.hpp>
 #include <iostream>
 #include <limits>
@@ -47,6 +48,27 @@ auto cube_is_valid() -> bool
     return outward_winding(mesh) && MakeCube(0.0f).vertices.empty() &&
            MakeCube(std::numeric_limits<float>::infinity()).vertices.empty();
 }
+
+auto sphere_is_valid() -> bool
+{
+    using wglib::primitives::MakeSphere;
+    constexpr uint32_t slices = 17;
+    constexpr uint32_t stacks = 9;
+    constexpr float radius = 2.0f;
+    const auto sphere = MakeSphere(radius, glm::vec3{0.5f}, slices, stacks);
+    if (sphere.vertices.size() != 2 + slices * (stacks - 1) || sphere.indices.size() != 6 * slices * (stacks - 1))
+        return false;
+    for (uint32_t i = 0; i < sphere.vertices.size(); ++i)
+        if (std::abs(glm::length(position(sphere, i)) - radius) > 0.00001f)
+            return false;
+
+    const auto minimum = MakeSphere(radius, glm::vec3{1.0f}, 3, 2);
+    return minimum.vertices.size() == 5 && minimum.indices.size() == 18 && outward_winding(minimum) &&
+           outward_winding(sphere) && MakeSphere(-1.0f).vertices.empty() &&
+           MakeSphere(radius, glm::vec3{1.0f}, 2, stacks).vertices.empty() &&
+           MakeSphere(radius, glm::vec3{1.0f}, slices, 1).vertices.empty() &&
+           MakeSphere(radius, glm::vec3{1.0f}, std::numeric_limits<uint32_t>::max(), stacks).vertices.empty();
+}
 } // namespace
 
 int main()
@@ -54,6 +76,11 @@ int main()
     if (!cube_is_valid())
     {
         std::cerr << "Cube geometry failed validation\n";
+        return 1;
+    }
+    if (!sphere_is_valid())
+    {
+        std::cerr << "Sphere geometry failed validation\n";
         return 1;
     }
 }

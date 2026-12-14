@@ -92,6 +92,27 @@ auto plane_is_valid() -> bool
     }
     return MakePlane({0.0f, 1.0f}).vertices.empty() && MakePlane({1.0f, -1.0f}).vertices.empty();
 }
+
+auto triangle_is_valid() -> bool
+{
+    using wglib::primitives::MakeTriangle;
+    const std::array<wglib::MeshVertex, 3> vertices{{
+        {{0.0f, 0.0f, 2.0f}, {1.0f, 0.0f, 0.0f}},
+        {{1.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}},
+        {{0.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f}},
+    }};
+    const auto triangle = MakeTriangle(vertices);
+    if (triangle.vertices.size() != vertices.size() || triangle.indices != std::vector<uint32_t>{0, 1, 2})
+        return false;
+    for (size_t i = 0; i < vertices.size(); ++i)
+        if (triangle.vertices[i].position != vertices[i].position || triangle.vertices[i].color != vertices[i].color)
+            return false;
+
+    constexpr auto nan = std::numeric_limits<float>::quiet_NaN();
+    return MakeTriangle({0, 0, 0}, {1, 0, 0}, {0, 1, 0}).vertices.size() == 3 &&
+           MakeTriangle({0, 0, 0}, {1, 0, 0}, {2, 0, 0}).vertices.empty() &&
+           MakeTriangle({0, 0, 0}, {1, 0, 0}, {nan, 1, 0}).vertices.empty();
+}
 } // namespace
 
 int main()
@@ -109,6 +130,11 @@ int main()
     if (!plane_is_valid())
     {
         std::cerr << "Plane geometry failed validation\n";
+        return 1;
+    }
+    if (!triangle_is_valid())
+    {
+        std::cerr << "Triangle geometry failed validation\n";
         return 1;
     }
 }

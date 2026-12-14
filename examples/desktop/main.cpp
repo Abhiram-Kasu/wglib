@@ -254,6 +254,47 @@ auto runMeshExample() -> void
     engine.Start();
 }
 
+auto runPrimitiveExample() -> void
+{
+    namespace shapes = wglib::primitives;
+    wglib::Engine engine({960, 640}, "3D primitives");
+    engine_window_size = engine.GetWindowSize();
+    const auto upload = [&engine](const shapes::MeshData &shape) {
+        return engine.CreateMesh(shape.vertices, shape.indices);
+    };
+
+    const auto cube = upload(shapes::MakeCube(0.9f, glm::vec3{0.2f, 0.75f, 0.8f}));
+    constexpr float radius = 0.5f;
+    auto sphere_geometry = shapes::MakeSphere(radius);
+    // A vertex-color gradient makes the curvature visible with the unlit shader.
+    for (auto &vertex : sphere_geometry.vertices)
+    {
+        const float height = (vertex.position[1] / radius + 1.0f) * 0.5f;
+        vertex.color = {0.35f + 0.55f * height, 0.18f + 0.45f * height, 0.75f};
+    }
+    const auto sphere = upload(sphere_geometry);
+    const auto plane = upload(shapes::MakePlane({5.0f, 3.0f}, {0.14f, 0.2f, 0.27f}));
+    constexpr std::array<wglib::MeshVertex, 3> triangle_vertices{{
+        {{-0.55f, -0.5f, 0.0f}, {0.95f, 0.3f, 0.35f}},
+        {{0.55f, -0.5f, 0.0f}, {1.0f, 0.7f, 0.2f}},
+        {{0.0f, 0.55f, 0.0f}, {0.85f, 0.25f, 0.65f}},
+    }};
+    const auto triangle = upload(shapes::MakeTriangle(triangle_vertices));
+
+    if (!cube || !sphere || !plane || !triangle || !engine.SetCamera({.eye = {0.0f, 1.8f, 4.7f}}))
+        return;
+    engine.OnUpdate([&engine, cube, sphere, plane, triangle, angle = 0.0f](float dt) mutable {
+        angle = std::fmod(angle + dt, 2.0f * std::numbers::pi_v<float>);
+        const glm::mat4 identity{1.0f};
+        const auto cube_position = glm::translate(identity, {-1.3f, 0.0f, 0.0f});
+        engine.DrawMesh(cube, glm::rotate(cube_position, angle, {0.0f, 1.0f, 0.0f}));
+        engine.DrawMesh(sphere, identity);
+        engine.DrawMesh(plane, glm::translate(identity, {0.0f, -0.55f, 0.0f}));
+        engine.DrawMesh(triangle, glm::translate(identity, {1.3f, 0.0f, 0.0f}));
+    });
+    engine.Start();
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -279,6 +320,9 @@ int main(int argc, char **argv)
         case 6:
             runMeshExample();
             break;
+        case 7:
+            runPrimitiveExample();
+            break;
         default:
             runComputeAndDrawingExample();
         }
@@ -295,7 +339,7 @@ extern "C"
     EMSCRIPTEN_KEEPALIVE
     int get_argc()
     {
-        return 6;
+        return 7;
     }
     EMSCRIPTEN_KEEPALIVE
     int get_window_height()

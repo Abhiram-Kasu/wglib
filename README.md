@@ -70,6 +70,7 @@ The demo runs Conway's Game of Life by default. It also contains several small d
 ./build/wglib_demo 3    triangle rendering
 ./build/wglib_demo 4    mouse interaction test
 ./build/wglib_demo 6    rotating 3D meshes with a 2D overlay
+./build/wglib_demo 7    cube, sphere, plane, and triangle gallery
 ```
 
 ## Quick start: WebAssembly
@@ -93,7 +94,7 @@ cd build_web
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select mode **6** for the 3D demo.
+Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select mode **6** for the 3D demo or **7** for the primitive gallery.
 
 ## Use wglib from another CMake project
 
@@ -328,6 +329,8 @@ Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An 
 `MakeSphere(radius, color, slices, stacks)` creates a sphere centered at the origin with poles on Y. Use at least three slices and two stacks. Fewer subdivisions reduce its vertex and triangle counts.
 
 `MakePlane({width, depth}, color)` creates a rectangle centered in the XZ plane, facing +Y. The renderer culls its back face.
+
+`MakeTriangle(a, b, c, color)` makes a triangle from three points in 3D. Pass an array of three `MeshVertex` values to assign each vertex its own color. The front side follows the supplied winding. Each factory returns empty geometry on invalid input.
 
 ## Compute layers
 

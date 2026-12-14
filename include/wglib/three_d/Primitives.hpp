@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -27,4 +28,8 @@ struct MeshData
 
 // A rectangle centered at the origin in XZ. Its front face points toward +Y.
 [[nodiscard]] auto MakePlane(glm::vec2 size = glm::vec2{1.0f}, glm::vec3 color = glm::vec3{1.0f}) -> MeshData;
+
+// Vertex order determines which side faces the viewer. Degenerate positions return empty geometry.
+[[nodiscard]] auto MakeTriangle(const std::array<MeshVertex, 3> &vertices) -> MeshData;
+[[nodiscard]] auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color = glm::vec3{1.0f}) -> MeshData;
 } // namespace wglib::primitives

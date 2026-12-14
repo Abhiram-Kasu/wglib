@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <glm/geometric.hpp>
 #include <limits>
 #include <numbers>
 
@@ -119,5 +120,30 @@ auto MakePlane(glm::vec2 size, glm::vec3 color) -> MeshData
          {{-half.x, 0.0f, -half.y}, rgb}},
         {0, 1, 2, 0, 2, 3},
     };
+}
+
+auto MakeTriangle(const std::array<MeshVertex, 3> &vertices) -> MeshData
+{
+    const auto position = [](const MeshVertex &vertex) -> glm::dvec3 {
+        return {vertex.position[0], vertex.position[1], vertex.position[2]};
+    };
+    const auto a = position(vertices[0]);
+    const auto normal = glm::cross(position(vertices[1]) - a, position(vertices[2]) - a);
+    const auto area_squared = glm::dot(normal, normal);
+    if (!std::isfinite(area_squared) || area_squared <= 0.0)
+        return {};
+
+    return {{vertices.begin(), vertices.end()}, {0, 1, 2}};
+}
+
+auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color) -> MeshData
+{
+    const std::array rgb{color.r, color.g, color.b};
+    const std::array<MeshVertex, 3> vertices{{
+        {{a.x, a.y, a.z}, rgb},
+        {{b.x, b.y, b.z}, rgb},
+        {{c.x, c.y, c.z}, rgb},
+    }};
+    return MakeTriangle(vertices);
 }
 } // namespace wglib::primitives

@@ -314,6 +314,17 @@ engine.OnUpdate([&](float) {
 
 Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
 
+#### Built-in geometry
+
+Include `<wglib/three_d/Primitives.hpp>` to generate indexed triangle lists.
+
+```cpp
+const auto geometry = wglib::primitives::MakeCube(1.0f, glm::vec3{0.2f, 0.7f, 0.9f});
+const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
+```
+
+Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An overload accepts six face colors in +Z, −Z, −X, +X, +Y, −Y order.
+
 ## Compute layers
 
 Compute layers are typed around their callback result. Initialize a layer once, then queue it whenever work should run:

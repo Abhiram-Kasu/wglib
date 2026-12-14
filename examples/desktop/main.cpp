@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <glm/ext/matrix_transform.hpp>
@@ -22,6 +21,7 @@
 #endif
 
 #include <wglib/CoreUtil.hpp>
+#include <wglib/three_d/Primitives.hpp>
 
 #include <wglib/compute/ExampleLayers/ConwaysGameOfLife.hpp>
 #include <wglib/compute/ExampleLayers/ExampleLayer.hpp>
@@ -227,25 +227,7 @@ auto runMeshExample() -> void
     wglib::Engine engine({960, 640}, "3D meshes");
     engine_window_size = engine.GetWindowSize();
 
-    constexpr std::array<std::array<float, 3>, 8> corners{{
-        {-0.5f, -0.5f, -0.5f},
-        {0.5f, -0.5f, -0.5f},
-        {0.5f, 0.5f, -0.5f},
-        {-0.5f, 0.5f, -0.5f},
-        {-0.5f, -0.5f, 0.5f},
-        {0.5f, -0.5f, 0.5f},
-        {0.5f, 0.5f, 0.5f},
-        {-0.5f, 0.5f, 0.5f},
-    }};
-    constexpr std::array<std::array<uint32_t, 4>, 6> faces{{
-        {4, 5, 6, 7},
-        {1, 0, 3, 2},
-        {0, 4, 7, 3},
-        {5, 1, 2, 6},
-        {7, 6, 2, 3},
-        {0, 1, 5, 4},
-    }};
-    constexpr std::array<std::array<float, 3>, 6> colors{{
+    constexpr std::array<glm::vec3, 6> colors{{
         {0.15f, 0.8f, 0.75f},
         {0.18f, 0.55f, 0.95f},
         {0.9f, 0.35f, 0.35f},
@@ -253,19 +235,8 @@ auto runMeshExample() -> void
         {0.7f, 0.5f, 0.95f},
         {0.35f, 0.75f, 0.4f},
     }};
-    std::array<wglib::MeshVertex, 24> vertices{};
-    std::array<uint32_t, 36> indices{};
-    for (uint32_t face = 0; face < faces.size(); ++face)
-    {
-        const uint32_t base = face * 4;
-        for (uint32_t corner = 0; corner < 4; ++corner)
-            vertices[base + corner] = {corners[faces[face][corner]], colors[face]};
-
-        const std::array face_indices{base, base + 1, base + 2, base, base + 2, base + 3};
-        std::ranges::copy(face_indices, indices.begin() + face * 6);
-    }
-
-    const auto cube = engine.CreateMesh(vertices, indices);
+    const auto geometry = wglib::primitives::MakeCube(1.0f, colors);
+    const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
     if (!cube || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.2f}}))
         return;
 

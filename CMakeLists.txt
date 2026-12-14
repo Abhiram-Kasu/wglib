@@ -116,6 +116,7 @@ set(WGLIB_CORE_SOURCES
     src/wglib/CoreInput.cpp
     src/wglib/CoreRenderer.cpp
     src/wglib/MeshRenderer.cpp
+    src/wglib/Primitives.cpp
     src/wglib/WindowManager.cpp
     src/wglib/render_layer/CircleRenderLayer.cpp
     src/wglib/render_layer/RectangleRenderLayer.cpp

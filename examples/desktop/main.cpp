@@ -1,3 +1,7 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <glm/ext/matrix_transform.hpp>
 #include <numbers>
 #include <print>
 #include <ranges>
@@ -218,6 +222,67 @@ auto interactionTest() -> void
     engine.Start();
 }
 
+auto runMeshExample() -> void
+{
+    wglib::Engine engine({960, 640}, "3D meshes");
+    engine_window_size = engine.GetWindowSize();
+
+    constexpr std::array<std::array<float, 3>, 8> corners{{
+        {-0.5f, -0.5f, -0.5f},
+        {0.5f, -0.5f, -0.5f},
+        {0.5f, 0.5f, -0.5f},
+        {-0.5f, 0.5f, -0.5f},
+        {-0.5f, -0.5f, 0.5f},
+        {0.5f, -0.5f, 0.5f},
+        {0.5f, 0.5f, 0.5f},
+        {-0.5f, 0.5f, 0.5f},
+    }};
+    constexpr std::array<std::array<uint32_t, 4>, 6> faces{{
+        {4, 5, 6, 7},
+        {1, 0, 3, 2},
+        {0, 4, 7, 3},
+        {5, 1, 2, 6},
+        {7, 6, 2, 3},
+        {0, 1, 5, 4},
+    }};
+    constexpr std::array<std::array<float, 3>, 6> colors{{
+        {0.15f, 0.8f, 0.75f},
+        {0.18f, 0.55f, 0.95f},
+        {0.9f, 0.35f, 0.35f},
+        {0.95f, 0.65f, 0.2f},
+        {0.7f, 0.5f, 0.95f},
+        {0.35f, 0.75f, 0.4f},
+    }};
+    std::array<wglib::MeshVertex, 24> vertices{};
+    std::array<uint32_t, 36> indices{};
+    for (uint32_t face = 0; face < faces.size(); ++face)
+    {
+        const uint32_t base = face * 4;
+        for (uint32_t corner = 0; corner < 4; ++corner)
+            vertices[base + corner] = {corners[faces[face][corner]], colors[face]};
+
+        const std::array face_indices{base, base + 1, base + 2, base, base + 2, base + 3};
+        std::ranges::copy(face_indices, indices.begin() + face * 6);
+    }
+
+    const auto cube = engine.CreateMesh(vertices, indices);
+    if (!cube || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.2f}}))
+        return;
+
+    const auto hud = engine.CreateRenderLayer<wglib::render_layers::RectangleRenderLayer>(
+        glm::vec2{16.0f, 16.0f}, glm::vec2{100.0f, 8.0f}, glm::vec3{0.15f, 0.8f, 0.75f});
+    engine.OnUpdate([&engine, cube, hud, angle = 0.0f](float dt) mutable {
+        angle = std::fmod(angle + dt, 2.0f * std::numbers::pi_v<float>);
+        const glm::mat4 identity{1.0f};
+        const auto left = glm::rotate(glm::translate(identity, {-0.45f, 0.0f, 0.1f}), angle, {0.4f, 1.0f, 0.2f});
+        const auto right = glm::rotate(glm::translate(identity, {0.45f, 0.0f, -0.4f}), -angle, {0.2f, 1.0f, 0.3f});
+        engine.DrawMesh(cube, left);
+        engine.DrawMesh(cube, right);
+        engine.Draw(hud);
+    });
+    engine.Start();
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -240,6 +305,9 @@ int main(int argc, char **argv)
             std::println("Staring interaction test");
             interactionTest();
             break;
+        case 6:
+            runMeshExample();
+            break;
         default:
             runComputeAndDrawingExample();
         }
@@ -256,7 +324,7 @@ extern "C"
     EMSCRIPTEN_KEEPALIVE
     int get_argc()
     {
-        return 5;
+        return 6;
     }
     EMSCRIPTEN_KEEPALIVE
     int get_window_height()

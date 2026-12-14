@@ -78,6 +78,12 @@ class Engine
         return m_renderer->CreateRenderLayer<T>(std::forward<Args>(args)...);
     }
 
+    // Mesh data is uploaded during creation. Invalid geometry returns an empty handle.
+    auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle;
+    // Returns false and clears the camera if its parameters are invalid.
+    auto SetCamera(const Camera3D &camera) -> bool;
+    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void;
+
     auto Input() -> const InputManager &;
 
     auto GetDevice() -> const wgpu::Device &;

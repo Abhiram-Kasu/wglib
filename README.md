@@ -2,7 +2,7 @@
 
 [Try the live WebAssembly demo](https://syrup.abhiram-kasu.workers.dev/r/wglib) — use the numbered controls at the top to switch examples.
 
-wglib is a C++23 library for building 2D graphics and GPU-compute applications with WebGPU. The same public API can target a native desktop window or WebAssembly in a browser.
+wglib is a C++23 library for building 2D graphics, 3D mesh rendering, and GPU-compute applications with WebGPU. The same public API can target a native desktop window or WebAssembly in a browser.
 
 The project is distributed as a reusable CMake library. Native builds produce a shared library by default; static native builds and WebAssembly builds are also supported.
 
@@ -69,6 +69,7 @@ The demo runs Conway's Game of Life by default. It also contains several small d
 ./build/wglib_demo 2    Conway's Game of Life
 ./build/wglib_demo 3    triangle rendering
 ./build/wglib_demo 4    mouse interaction test
+./build/wglib_demo 6    rotating 3D meshes with a 2D overlay
 ```
 
 ## Quick start: WebAssembly
@@ -92,7 +93,7 @@ cd build_web
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser.
+Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select mode **6** for the 3D demo.
 
 ## Use wglib from another CMake project
 
@@ -285,6 +286,23 @@ UpdateRes(const wgpu::Device&)
 ```
 
 `Render` encodes draw calls, `InitRes` creates GPU resources, and `UpdateRes` uploads mutable per-frame data.
+
+### Drawing 3D meshes
+
+Create a mesh once from triangle-list vertices and 32-bit indices. An invalid mesh returns an empty handle. A valid handle can be shared by multiple draws on the same device.
+
+```cpp
+auto mesh = engine.CreateMesh(vertices, indices);
+if (!mesh || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.0f}}))
+    return;
+
+engine.OnUpdate([&](float) {
+    engine.DrawMesh(mesh, glm::mat4{1.0f});
+    engine.Draw(hud);
+});
+```
+
+Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
 
 ## Compute layers
 

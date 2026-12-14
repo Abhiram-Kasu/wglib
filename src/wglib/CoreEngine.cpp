@@ -153,13 +153,45 @@ auto Engine::update_frame(double delta) -> void
 
 auto Engine::render() -> void
 {
-    wgpu::SurfaceTexture surfaceTexture;
-    m_window_manager->surface().GetCurrentTexture(&surfaceTexture);
-    m_renderer->Render(surfaceTexture);
+    if (m_window_size.x == 0 || m_window_size.y == 0)
+    {
+        m_renderer->DiscardFrame();
+        return;
+    }
+
+    wgpu::SurfaceTexture surface_texture;
+    m_window_manager->surface().GetCurrentTexture(&surface_texture);
+    using Status = wgpu::SurfaceGetCurrentTextureStatus;
+    if (!surface_texture.texture ||
+        (surface_texture.status != Status::SuccessOptimal && surface_texture.status != Status::SuccessSuboptimal))
+    {
+        m_renderer->DiscardFrame();
+        if (surface_texture.status == Status::Outdated || surface_texture.status == Status::Lost)
+            m_window_manager->configureSurface();
+        return;
+    }
+    m_renderer->Render(surface_texture);
 #ifndef __EMSCRIPTEN__
     // Emscripten handles presentation automatically via requestAnimationFrame
     m_window_manager->surface().Present();
 #endif
+    if (surface_texture.status == Status::SuccessSuboptimal)
+        m_window_manager->configureSurface();
+}
+
+auto Engine::CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle
+{
+    return m_renderer->CreateMesh(vertices, indices);
+}
+
+auto Engine::SetCamera(const Camera3D &camera) -> bool
+{
+    return m_renderer->SetCamera(camera);
+}
+
+auto Engine::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void
+{
+    m_renderer->DrawMesh(mesh, model);
 }
 
 auto Engine::Input() -> const InputManager &

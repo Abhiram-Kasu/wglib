@@ -327,6 +327,8 @@ Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An 
 
 `MakeSphere(radius, color, slices, stacks)` creates a sphere centered at the origin with poles on Y. Use at least three slices and two stacks. Fewer subdivisions reduce its vertex and triangle counts.
 
+`MakePlane({width, depth}, color)` creates a rectangle centered in the XZ plane, facing +Y. The renderer culls its back face.
+
 ## Compute layers
 
 Compute layers are typed around their callback result. Initialize a layer once, then queue it whenever work should run:

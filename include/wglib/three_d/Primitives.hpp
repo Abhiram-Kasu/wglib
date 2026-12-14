@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <vector>
 #include <wglib/three_d/Mesh.hpp>
@@ -23,4 +24,7 @@ struct MeshData
 // Slices run around the equator. Stacks run from pole to pole.
 [[nodiscard]] auto MakeSphere(float radius = 0.5f, glm::vec3 color = glm::vec3{1.0f}, uint32_t slices = 32,
                               uint32_t stacks = 16) -> MeshData;
+
+// A rectangle centered at the origin in XZ. Its front face points toward +Y.
+[[nodiscard]] auto MakePlane(glm::vec2 size = glm::vec2{1.0f}, glm::vec3 color = glm::vec3{1.0f}) -> MeshData;
 } // namespace wglib::primitives

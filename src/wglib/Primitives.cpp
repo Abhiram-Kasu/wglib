@@ -104,4 +104,20 @@ auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks)
     }
     return mesh;
 }
+
+auto MakePlane(glm::vec2 size, glm::vec3 color) -> MeshData
+{
+    const auto half = size * 0.5f;
+    if (!std::isfinite(half.x) || !std::isfinite(half.y) || half.x <= 0.0f || half.y <= 0.0f)
+        return {};
+
+    const std::array rgb{color.r, color.g, color.b};
+    return {
+        {{{-half.x, 0.0f, half.y}, rgb},
+         {{half.x, 0.0f, half.y}, rgb},
+         {{half.x, 0.0f, -half.y}, rgb},
+         {{-half.x, 0.0f, -half.y}, rgb}},
+        {0, 1, 2, 0, 2, 3},
+    };
+}
 } // namespace wglib::primitives

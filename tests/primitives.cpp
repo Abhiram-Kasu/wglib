@@ -69,6 +69,29 @@ auto sphere_is_valid() -> bool
            MakeSphere(radius, glm::vec3{1.0f}, slices, 1).vertices.empty() &&
            MakeSphere(radius, glm::vec3{1.0f}, std::numeric_limits<uint32_t>::max(), stacks).vertices.empty();
 }
+
+auto plane_is_valid() -> bool
+{
+    using wglib::primitives::MakePlane;
+    const auto plane = MakePlane({6.0f, 4.0f});
+    if (plane.vertices.size() != 4 || plane.indices != std::vector<uint32_t>{0, 1, 2, 0, 2, 3})
+        return false;
+    for (uint32_t i = 0; i < plane.vertices.size(); ++i)
+    {
+        const auto point = position(plane, i);
+        if (std::abs(point.x) != 3.0f || point.y != 0.0f || std::abs(point.z) != 2.0f)
+            return false;
+    }
+    for (size_t i = 0; i < plane.indices.size(); i += 3)
+    {
+        const auto a = position(plane, plane.indices[i]);
+        const auto b = position(plane, plane.indices[i + 1]);
+        const auto c = position(plane, plane.indices[i + 2]);
+        if (glm::cross(b - a, c - a).y <= 0.0f)
+            return false;
+    }
+    return MakePlane({0.0f, 1.0f}).vertices.empty() && MakePlane({1.0f, -1.0f}).vertices.empty();
+}
 } // namespace
 
 int main()
@@ -81,6 +104,11 @@ int main()
     if (!sphere_is_valid())
     {
         std::cerr << "Sphere geometry failed validation\n";
+        return 1;
+    }
+    if (!plane_is_valid())
+    {
+        std::cerr << "Plane geometry failed validation\n";
         return 1;
     }
 }

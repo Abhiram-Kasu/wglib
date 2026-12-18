@@ -17,7 +17,7 @@ class RectangleRenderLayer : public RenderLayer
 
     glm::vec2 m_size;
     glm::vec2 m_position;
-    glm::vec3 m_color;
+    glm::vec4 m_color;
 
     wgpu::Buffer m_vertex_buffer;
     mutable bool m_vertex_buffer_dirty{false};
@@ -35,6 +35,7 @@ class RectangleRenderLayer : public RenderLayer
     auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
 
   public:
+    RectangleRenderLayer(glm::vec2 position, glm::vec2 size, glm::vec4 color);
     RectangleRenderLayer(glm::vec2 position, glm::vec2 size, glm::vec3 color);
 
     auto InitRes(const wgpu::Device &device, wgpu::TextureFormat format, const wgpu::BindGroupLayout &bindGroupLayout)
@@ -52,7 +53,8 @@ class RectangleRenderLayer : public RenderLayer
 
     auto setSize(glm::vec2 size) -> void;
 
-    auto getColor() const -> glm::vec3;
+    auto getColor() const -> glm::vec4;
+    auto setColor(glm::vec4) -> void;
     auto setColor(glm::vec3) -> void;
 
     ~RectangleRenderLayer() override;

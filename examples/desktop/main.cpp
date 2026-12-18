@@ -41,15 +41,15 @@ auto runSimpleTriangleExample()
     auto triangle = engine.CreateRenderLayer<wglib::render_layers::TriangleRenderLayer>(
         std::array<wglib::render_layers::Vertex, 3>{wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 3, 1000 / 3 * 2},
-                                                        .color = {1, 0, 0},
+                                                        .color = {1, 0, 0, 1},
                                                     },
                                                     wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 2, 1000 / 3},
-                                                        .color = {0, 1, 0},
+                                                        .color = {0, 1, 0, 1},
                                                     },
                                                     wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 3 * 2, 1000 / 3 * 2},
-                                                        .color = {0, 0, 1},
+                                                        .color = {0, 0, 1, 1},
                                                     }});
 
     engine.OnUpdate([&](auto dt) { engine.Draw(triangle); });

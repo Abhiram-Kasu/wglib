@@ -11,10 +11,15 @@
 
 namespace wglib::render_layers
 {
-RectangleRenderLayer::RectangleRenderLayer(const glm::vec2 position, const glm::vec2 size, const glm::vec3 color)
+RectangleRenderLayer::RectangleRenderLayer(const glm::vec2 position, const glm::vec2 size, const glm::vec4 color)
     : m_size(size), m_position(position), m_color(color), m_vertices{}
 {
     calculateVertices();
+}
+
+RectangleRenderLayer::RectangleRenderLayer(const glm::vec2 position, const glm::vec2 size, const glm::vec3 color)
+    : RectangleRenderLayer(position, size, glm::vec4(color, 1.0f))
+{
 }
 
 auto RectangleRenderLayer::InitRes(const wgpu::Device &device, const wgpu::TextureFormat format,
@@ -74,26 +79,8 @@ auto RectangleRenderLayer::initRenderPipeline(const wgpu::Device &device, wgpu::
     wgpu::ShaderModuleDescriptor shaderModuleDescriptor{.nextInChain = &wgsl};
     wgpu::ShaderModule shaderModule = device.CreateShaderModule(&shaderModuleDescriptor);
 
-    wgpu::VertexAttribute attributes[2]{
-        {
-            .format = wgpu::VertexFormat::Float32x2,
-            .offset = 0,
-            .shaderLocation = 0,
-        },
-        {
-            .format = wgpu::VertexFormat::Float32x3,
-            .offset = sizeof(float) * 2,
-            .shaderLocation = 1,
-        },
-    };
-    wgpu::VertexBufferLayout vertexBufferLayout{
-        .stepMode = wgpu::VertexStepMode::Vertex,
-        .arrayStride = sizeof(Vertex),
-        .attributeCount = 2,
-
-        .attributes = attributes,
-    };
-    wgpu::ColorTargetState colorTargetState{.format = format};
+    auto vertexBufferLayout = Vertex::getVertexBufferLayout();
+    wgpu::ColorTargetState colorTargetState{.format = format, .blend = &alphaBlendState};
 
     wgpu::FragmentState fragmentState{.module = shaderModule, .targetCount = 1, .targets = &colorTargetState};
 
@@ -155,11 +142,11 @@ auto RectangleRenderLayer::setSize(glm::vec2 size) -> void
     updateVertexBuffer();
 }
 
-auto RectangleRenderLayer::getColor() const -> glm::vec3
+auto RectangleRenderLayer::getColor() const -> glm::vec4
 {
     return m_color;
 }
-auto RectangleRenderLayer::setColor(glm::vec3 color) -> void
+auto RectangleRenderLayer::setColor(glm::vec4 color) -> void
 {
     m_color = color;
     for (auto &v : m_vertices)
@@ -167,6 +154,10 @@ auto RectangleRenderLayer::setColor(glm::vec3 color) -> void
         v.color = m_color;
     }
     m_vertex_buffer_dirty = true;
+}
+auto RectangleRenderLayer::setColor(glm::vec3 color) -> void
+{
+    setColor(glm::vec4(color, 1.0f));
 }
 RectangleRenderLayer::~RectangleRenderLayer()
 {

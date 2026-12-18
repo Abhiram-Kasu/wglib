@@ -17,7 +17,7 @@ class CircleRenderLayer : public render_layers::RenderLayer
   private:
     glm::vec2 m_origin;
     float m_radius;
-    glm::vec3 m_color;
+    glm::vec4 m_color;
     uint32_t m_resolution;
 
     mutable wgpu::Buffer m_vertex_buffer;
@@ -37,6 +37,7 @@ class CircleRenderLayer : public render_layers::RenderLayer
     auto initRenderPipeline(const wgpu::Device &, wgpu::TextureFormat, const wgpu::BindGroupLayout &) -> void;
 
   public:
+    CircleRenderLayer(glm::vec2 origin, float radius, glm::vec4 color, uint32_t resolution = DEFAULT_RESOLUTION);
     CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 color, uint32_t resolution = DEFAULT_RESOLUTION);
 
     auto InitRes(const wgpu::Device &device, wgpu::TextureFormat format, const wgpu::BindGroupLayout &bindGroupLayout)
@@ -57,8 +58,9 @@ class CircleRenderLayer : public render_layers::RenderLayer
 
     auto setResolution(uint32_t resolution) -> void;
 
-    auto getColor() const -> glm::vec3;
+    auto getColor() const -> glm::vec4;
 
+    auto setColor(glm::vec4 color) -> void;
     auto setColor(glm::vec3 color) -> void;
 
     ~CircleRenderLayer() override;

@@ -13,11 +13,16 @@
 namespace wglib::render_layers
 {
 
-CircleRenderLayer::CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 color, uint32_t resolution)
+CircleRenderLayer::CircleRenderLayer(glm::vec2 origin, float radius, glm::vec4 color, uint32_t resolution)
     : m_origin(origin), m_radius(radius), m_color(color), m_resolution(resolution)
 {
     assert(m_resolution >= 3 && "Resolution must be at least 3 to form a circle");
     calculateVertices();
+}
+
+CircleRenderLayer::CircleRenderLayer(glm::vec2 origin, float radius, glm::vec3 color, uint32_t resolution)
+    : CircleRenderLayer(origin, radius, glm::vec4(color, 1.0f), resolution)
+{
 }
 
 auto CircleRenderLayer::Render(wgpu::RenderPassEncoder &renderPassEncoder) const -> void
@@ -36,26 +41,8 @@ auto CircleRenderLayer::initRenderPipeline(const wgpu::Device &device, wgpu::Tex
     wgpu::ShaderModuleDescriptor shaderModuleDescriptor{.nextInChain = &wgsl};
     wgpu::ShaderModule shaderModule = device.CreateShaderModule(&shaderModuleDescriptor);
 
-    wgpu::VertexAttribute attributes[2]{
-        {
-            .format = wgpu::VertexFormat::Float32x2,
-            .offset = 0,
-            .shaderLocation = 0,
-        },
-        {
-            .format = wgpu::VertexFormat::Float32x3,
-            .offset = sizeof(float) * 2,
-            .shaderLocation = 1,
-        },
-    };
-    wgpu::VertexBufferLayout vertexBufferLayout{
-        .stepMode = wgpu::VertexStepMode::Vertex,
-        .arrayStride = sizeof(Vertex),
-        .attributeCount = 2,
-
-        .attributes = attributes,
-    };
-    wgpu::ColorTargetState colorTargetState{.format = format};
+    auto vertexBufferLayout = Vertex::getVertexBufferLayout();
+    wgpu::ColorTargetState colorTargetState{.format = format, .blend = &alphaBlendState};
 
     wgpu::FragmentState fragmentState{.module = shaderModule, .targetCount = 1, .targets = &colorTargetState};
 
@@ -223,11 +210,11 @@ auto CircleRenderLayer::setResolution(uint32_t resolution) -> void
     calculateVertices();
 }
 
-auto CircleRenderLayer::getColor() const -> glm::vec3
+auto CircleRenderLayer::getColor() const -> glm::vec4
 {
     return m_color;
 }
-auto CircleRenderLayer::setColor(glm::vec3 color) -> void
+auto CircleRenderLayer::setColor(glm::vec4 color) -> void
 {
     m_color = color;
     for (auto &v : m_vertices)
@@ -235,6 +222,10 @@ auto CircleRenderLayer::setColor(glm::vec3 color) -> void
         v.color = m_color;
     }
     m_vertex_buffer_dirty = true;
+}
+auto CircleRenderLayer::setColor(glm::vec3 color) -> void
+{
+    setColor(glm::vec4(color, 1.0f));
 }
 
 CircleRenderLayer::~CircleRenderLayer() = default;

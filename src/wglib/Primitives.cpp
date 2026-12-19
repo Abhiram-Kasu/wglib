@@ -1,0 +1,149 @@
+#include <wglib/three_d/Primitives.hpp>
+
+#include <array>
+#include <cmath>
+#include <glm/geometric.hpp>
+#include <limits>
+#include <numbers>
+
+namespace wglib::three_d
+{
+auto MakeCube(float size, glm::vec3 color) -> MeshData
+{
+    std::array<glm::vec3, 6> face_colors;
+    face_colors.fill(color);
+    return MakeCube(size, face_colors);
+}
+
+auto MakeCube(float size, const std::array<glm::vec3, 6> &face_colors) -> MeshData
+{
+    const float half = size * 0.5f;
+    if (!std::isfinite(half) || half <= 0.0f)
+        return {};
+
+    const std::array<std::array<float, 3>, 8> corners{{
+        {-half, -half, -half},
+        {half, -half, -half},
+        {half, half, -half},
+        {-half, half, -half},
+        {-half, -half, half},
+        {half, -half, half},
+        {half, half, half},
+        {-half, half, half},
+    }};
+    constexpr std::array<std::array<uint32_t, 4>, 6> faces{{
+        {4, 5, 6, 7},
+        {1, 0, 3, 2},
+        {0, 4, 7, 3},
+        {5, 1, 2, 6},
+        {7, 6, 2, 3},
+        {0, 1, 5, 4},
+    }};
+
+    MeshData mesh;
+    mesh.vertices.reserve(24);
+    mesh.indices.reserve(36);
+    for (size_t face = 0; face < faces.size(); ++face)
+    {
+        const auto color = face_colors[face];
+        const auto base = static_cast<uint32_t>(mesh.vertices.size());
+        for (const auto corner : faces[face])
+            mesh.vertices.push_back({corners[corner], {color.r, color.g, color.b}});
+        mesh.indices.insert(mesh.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+    }
+    return mesh;
+}
+
+auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks) -> MeshData
+{
+    if (!std::isfinite(radius) || radius <= 0.0f || slices < 3 || stacks < 2)
+        return {};
+
+    const uint64_t ring_vertices = static_cast<uint64_t>(slices) * (stacks - 1);
+    // There are two triangles per slice between rings, and one per slice at each cap.
+    if (ring_vertices > std::numeric_limits<uint32_t>::max() / 6)
+        return {};
+
+    MeshData mesh;
+    if (ring_vertices + 2 > mesh.vertices.max_size() || ring_vertices * 6 > mesh.indices.max_size())
+        return {};
+
+    mesh.vertices.reserve(static_cast<size_t>(ring_vertices + 2));
+    mesh.indices.reserve(static_cast<size_t>(ring_vertices * 6));
+    const std::array rgb{color.r, color.g, color.b};
+    mesh.vertices.push_back({{0.0f, radius, 0.0f}, rgb});
+    const double stack_step = std::numbers::pi / stacks;
+    const double slice_step = 2.0 * std::numbers::pi / slices;
+    for (uint32_t stack = 1; stack < stacks; ++stack)
+    {
+        const double inclination = stack * stack_step;
+        const double ring_radius = radius * std::sin(inclination);
+        const auto y = static_cast<float>(radius * std::cos(inclination));
+        for (uint32_t slice = 0; slice < slices; ++slice)
+        {
+            const double longitude = slice * slice_step;
+            mesh.vertices.push_back({{static_cast<float>(ring_radius * std::cos(longitude)), y,
+                                      static_cast<float>(ring_radius * std::sin(longitude))},
+                                     rgb});
+        }
+    }
+    const auto south_pole = static_cast<uint32_t>(mesh.vertices.size());
+    mesh.vertices.push_back({{0.0f, -radius, 0.0f}, rgb});
+
+    const auto last_ring = south_pole - slices;
+    for (uint32_t slice = 0; slice < slices; ++slice)
+    {
+        const auto next = (slice + 1) % slices;
+        mesh.indices.insert(mesh.indices.end(), {0, 1 + next, 1 + slice});
+        for (uint32_t ring = 1; ring < last_ring; ring += slices)
+        {
+            const auto a = ring + slice;
+            const auto b = ring + next;
+            mesh.indices.insert(mesh.indices.end(), {a, b, a + slices, b, b + slices, a + slices});
+        }
+        mesh.indices.insert(mesh.indices.end(), {south_pole, last_ring + slice, last_ring + next});
+    }
+    return mesh;
+}
+
+auto MakePlane(glm::vec2 size, glm::vec3 color) -> MeshData
+{
+    const auto half = size * 0.5f;
+    if (!std::isfinite(half.x) || !std::isfinite(half.y) || half.x <= 0.0f || half.y <= 0.0f)
+        return {};
+
+    const std::array rgb{color.r, color.g, color.b};
+    return {
+        {{{-half.x, 0.0f, half.y}, rgb},
+         {{half.x, 0.0f, half.y}, rgb},
+         {{half.x, 0.0f, -half.y}, rgb},
+         {{-half.x, 0.0f, -half.y}, rgb}},
+        {0, 1, 2, 0, 2, 3},
+    };
+}
+
+auto MakeTriangle(const std::array<MeshVertex, 3> &vertices) -> MeshData
+{
+    const auto position = [](const MeshVertex &vertex) -> glm::dvec3 {
+        return {vertex.position[0], vertex.position[1], vertex.position[2]};
+    };
+    const auto a = position(vertices[0]);
+    const auto normal = glm::cross(position(vertices[1]) - a, position(vertices[2]) - a);
+    const auto area_squared = glm::dot(normal, normal);
+    if (!std::isfinite(area_squared) || area_squared <= 0.0)
+        return {};
+
+    return {{vertices.begin(), vertices.end()}, {0, 1, 2}};
+}
+
+auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color) -> MeshData
+{
+    const std::array rgb{color.r, color.g, color.b};
+    const std::array<MeshVertex, 3> vertices{{
+        {{a.x, a.y, a.z}, rgb},
+        {{b.x, b.y, b.z}, rgb},
+        {{c.x, c.y, c.z}, rgb},
+    }};
+    return MakeTriangle(vertices);
+}
+} // namespace wglib::three_d

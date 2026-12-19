@@ -1,3 +1,6 @@
+#include <array>
+#include <cmath>
+#include <glm/ext/matrix_transform.hpp>
 #include <numbers>
 #include <print>
 #include <ranges>
@@ -18,6 +21,7 @@
 #endif
 
 #include <wglib/CoreUtil.hpp>
+#include <wglib/three_d/Primitives.hpp>
 
 #include <wglib/compute/ExampleLayers/ConwaysGameOfLife.hpp>
 #include <wglib/compute/ExampleLayers/ExampleLayer.hpp>
@@ -37,15 +41,15 @@ auto runSimpleTriangleExample()
     auto triangle = engine.CreateRenderLayer<wglib::render_layers::TriangleRenderLayer>(
         std::array<wglib::render_layers::Vertex, 3>{wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 3, 1000 / 3 * 2},
-                                                        .color = {1, 0, 0},
+                                                        .color = {1, 0, 0, 1},
                                                     },
                                                     wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 2, 1000 / 3},
-                                                        .color = {0, 1, 0},
+                                                        .color = {0, 1, 0, 1},
                                                     },
                                                     wglib::render_layers::Vertex{
                                                         .position = {1000.0f / 3 * 2, 1000 / 3 * 2},
-                                                        .color = {0, 0, 1},
+                                                        .color = {0, 0, 1, 1},
                                                     }});
 
     engine.OnUpdate([&](auto dt) { engine.Draw(triangle); });
@@ -218,6 +222,79 @@ auto interactionTest() -> void
     engine.Start();
 }
 
+auto runMeshExample() -> void
+{
+    wglib::Engine engine({960, 640}, "3D meshes");
+    engine_window_size = engine.GetWindowSize();
+
+    constexpr std::array<glm::vec3, 6> colors{{
+        {0.15f, 0.8f, 0.75f},
+        {0.18f, 0.55f, 0.95f},
+        {0.9f, 0.35f, 0.35f},
+        {0.95f, 0.65f, 0.2f},
+        {0.7f, 0.5f, 0.95f},
+        {0.35f, 0.75f, 0.4f},
+    }};
+    const auto geometry = wglib::three_d::MakeCube(1.0f, colors);
+    const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
+    if (!cube || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.2f}}))
+        return;
+
+    const auto hud = engine.CreateRenderLayer<wglib::render_layers::RectangleRenderLayer>(
+        glm::vec2{16.0f, 16.0f}, glm::vec2{100.0f, 8.0f}, glm::vec3{0.15f, 0.8f, 0.75f});
+    engine.OnUpdate([&engine, cube, hud, angle = 0.0f](float dt) mutable {
+        angle = std::fmod(angle + dt, 2.0f * std::numbers::pi_v<float>);
+        const glm::mat4 identity{1.0f};
+        const auto left = glm::rotate(glm::translate(identity, {-0.45f, 0.0f, 0.1f}), angle, {0.4f, 1.0f, 0.2f});
+        const auto right = glm::rotate(glm::translate(identity, {0.45f, 0.0f, -0.4f}), -angle, {0.2f, 1.0f, 0.3f});
+        engine.DrawMesh(cube, left);
+        engine.DrawMesh(cube, right);
+        engine.Draw(hud);
+    });
+    engine.Start();
+}
+
+auto runPrimitiveExample() -> void
+{
+    namespace shapes = wglib::three_d;
+    wglib::Engine engine({960, 640}, "3D primitives");
+    engine_window_size = engine.GetWindowSize();
+    const auto upload = [&engine](const shapes::MeshData &shape) {
+        return engine.CreateMesh(shape.vertices, shape.indices);
+    };
+
+    const auto cube = upload(shapes::MakeCube(0.9f, glm::vec3{0.2f, 0.75f, 0.8f}));
+    constexpr float radius = 0.5f;
+    auto sphere_geometry = shapes::MakeSphere(radius);
+    // A vertex-color gradient makes the curvature visible with the unlit shader.
+    for (auto &vertex : sphere_geometry.vertices)
+    {
+        const float height = (vertex.position[1] / radius + 1.0f) * 0.5f;
+        vertex.color = {0.35f + 0.55f * height, 0.18f + 0.45f * height, 0.75f};
+    }
+    const auto sphere = upload(sphere_geometry);
+    const auto plane = upload(shapes::MakePlane({5.0f, 3.0f}, {0.14f, 0.2f, 0.27f}));
+    constexpr std::array<wglib::MeshVertex, 3> triangle_vertices{{
+        {{-0.55f, -0.5f, 0.0f}, {0.95f, 0.3f, 0.35f}},
+        {{0.55f, -0.5f, 0.0f}, {1.0f, 0.7f, 0.2f}},
+        {{0.0f, 0.55f, 0.0f}, {0.85f, 0.25f, 0.65f}},
+    }};
+    const auto triangle = upload(shapes::MakeTriangle(triangle_vertices));
+
+    if (!cube || !sphere || !plane || !triangle || !engine.SetCamera({.eye = {0.0f, 1.8f, 4.7f}}))
+        return;
+    engine.OnUpdate([&engine, cube, sphere, plane, triangle, angle = 0.0f](float dt) mutable {
+        angle = std::fmod(angle + dt, 2.0f * std::numbers::pi_v<float>);
+        const glm::mat4 identity{1.0f};
+        const auto cube_position = glm::translate(identity, {-1.3f, 0.0f, 0.0f});
+        engine.DrawMesh(cube, glm::rotate(cube_position, angle, {0.0f, 1.0f, 0.0f}));
+        engine.DrawMesh(sphere, identity);
+        engine.DrawMesh(plane, glm::translate(identity, {0.0f, -0.55f, 0.0f}));
+        engine.DrawMesh(triangle, glm::translate(identity, {1.3f, 0.0f, 0.0f}));
+    });
+    engine.Start();
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -240,6 +317,12 @@ int main(int argc, char **argv)
             std::println("Staring interaction test");
             interactionTest();
             break;
+        case 6:
+            runMeshExample();
+            break;
+        case 7:
+            runPrimitiveExample();
+            break;
         default:
             runComputeAndDrawingExample();
         }
@@ -256,7 +339,7 @@ extern "C"
     EMSCRIPTEN_KEEPALIVE
     int get_argc()
     {
-        return 5;
+        return 7;
     }
     EMSCRIPTEN_KEEPALIVE
     int get_window_height()

@@ -2,13 +2,10 @@
 
 #include "CoreUtil.hpp"
 #include "GLFW/glfw3.h"
-#include <iostream>
+#include <stdexcept>
 
 #ifndef __EMSCRIPTEN__
 #include "webgpu/webgpu_glfw.h"
-#endif
-#ifndef __EMSCRIPTEN__
-#include <webgpu/webgpu_cpp_print.h>
 #endif
 
 namespace wglib
@@ -76,8 +73,7 @@ WindowManager::WindowManager(uint32_t width, uint32_t height, std::string_view t
     recomputeTransforms();
 
     glfwSetWindowUserPointer(m_window, this);
-    // listen for window size changes
-    glfwSetWindowSizeCallback(m_window, onWindowSizeChanged);
+    glfwSetFramebufferSizeCallback(m_window, onFramebufferSizeChanged);
 }
 
 WindowManager::~WindowManager()
@@ -90,15 +86,17 @@ WindowManager::~WindowManager()
 
 auto WindowManager::configureSurface() -> void
 {
-    wgpu::SurfaceCapabilities capabilities;
-    m_surface.GetCapabilities(m_adapter, &capabilities);
-    m_format = capabilities.formats[0];
-#ifndef __EMSCRIPTEN__
+    if (m_window_size.x == 0 || m_window_size.y == 0)
+        return;
 
-    util::log("Using format: {}", m_format);
-#else
-    util::log("Using format (Emscripten)");
-#endif
+    // Existing layer pipelines use the format selected for this surface.
+    if (m_format == wgpu::TextureFormat::Undefined)
+    {
+        wgpu::SurfaceCapabilities capabilities;
+        if (!m_surface.GetCapabilities(m_adapter, &capabilities) || capabilities.formatCount == 0)
+            throw std::runtime_error("Could not query WebGPU surface formats");
+        m_format = capabilities.formats[0];
+    }
 
     wgpu::SurfaceConfiguration config{
         .device = m_device, .format = m_format, .width = m_window_size.x, .height = m_window_size.y};
@@ -113,7 +111,10 @@ auto WindowManager::recomputeTransforms() -> void
     int fbw = 0, fbh = 0;
     glfwGetFramebufferSize(m_window, &fbw, &fbh);
     if (fbw <= 0 || fbh <= 0)
+    {
+        m_window_size = {0, 0};
         return;
+    }
 
     m_window_size = {static_cast<uint32_t>(fbw), static_cast<uint32_t>(fbh)};
 
@@ -210,17 +211,11 @@ auto WindowManager::LogicalToPhysical(const glm::vec2 &l) const -> glm::vec2
     return glm::vec2{r.x, r.y};
 }
 
-auto WindowManager::onWindowSizeChanged(GLFWwindow *window, int width, int height) -> void
+auto WindowManager::onFramebufferSizeChanged(GLFWwindow *window, int, int) -> void
 {
-    (void)width;
-    (void)height;
     if (auto *instance = static_cast<WindowManager *>(glfwGetWindowUserPointer(window)))
     {
-        // Recompute using the framebuffer size (handles HiDPI scaling)
         instance->recomputeTransforms();
-        // Report the framebuffer size, not GLFW's window size: the surface,
-        // transforms and renderer all use physical pixels.
-        util::log("New Window Size: {} {}", instance->m_window_size.x, instance->m_window_size.y);
         if (instance->m_resize_callback)
         {
             instance->m_resize_callback(instance->m_window_size);

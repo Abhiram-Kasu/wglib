@@ -2,13 +2,20 @@
 #include <concepts>
 #include <functional>
 #include <memory>
+#include <span>
+#include <vector>
 #include <webgpu/webgpu_cpp.h>
 
 #include "glm/ext/vector_float2.hpp"
 #include "render_layer/RenderLayer.hpp"
+#include "three_d/Camera3D.hpp"
+#include "three_d/Mesh.hpp"
+#include <glm/mat4x4.hpp>
 
 namespace wglib
 {
+
+class MeshRenderer;
 
 struct alignas(16) Uniforms
 {
@@ -64,6 +71,8 @@ class Renderer
 
     std::vector<std::shared_ptr<const render_layers::RenderLayer>> m_render_layers{};
 
+    std::unique_ptr<MeshRenderer> m_mesh_renderer;
+
     Uniforms m_uniforms;
     glm::vec<2, uint32_t> m_screen_size;
     bool m_uniforms_dirty{false};
@@ -89,7 +98,13 @@ class Renderer
         m_render_layers.push_back(renderLayer.getLayer());
     }
 
+    [[nodiscard]] auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
+        -> MeshHandle;
+    [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
+    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void;
+
     auto Render(wgpu::SurfaceTexture &) -> void;
+    auto DiscardFrame() -> void;
 
     template <RenderableLayer Layer, typename... Args> auto CreateRenderLayer(Args &&...args) const -> Ref<Layer>
     {

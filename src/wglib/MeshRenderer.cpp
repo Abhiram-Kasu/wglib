@@ -296,7 +296,20 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
         const wgpu::BindGroupDescriptor bind_desc{.layout = m_draw_layout, .entryCount = 1, .entries = &entry};
         auto bind_group = m_device.CreateBindGroup(&bind_desc);
         m_draw_buffer.emplace(desc.size, std::move(buffer), std::move(bind_group));
+        m_uploaded_view_projection.reset();
+        m_uploaded_models.clear();
     }
+
+    // The uniform bytes depend only on the view-projection and the model
+    // matrices. If neither changed, the buffer already holds them.
+    const auto same_matrix = [](const glm::mat4 &a, const glm::mat4 &b) {
+        return std::memcmp(glm::value_ptr(a), glm::value_ptr(b), sizeof(glm::mat4)) == 0;
+    };
+    if (m_uploaded_view_projection && same_matrix(*m_uploaded_view_projection, view_projection) &&
+        m_uploaded_models.size() == m_draws.size() &&
+        std::ranges::equal(m_uploaded_models, m_draws,
+                           [&](const glm::mat4 &model, const DrawItem &draw) { return same_matrix(model, draw.model); }))
+        return stride;
 
     m_uniform_data.resize(static_cast<size_t>(size));
     size_t offset = 0;
@@ -316,6 +329,11 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
         offset += stride;
     }
     m_device.GetQueue().WriteBuffer(m_draw_buffer->buffer, 0, m_uniform_data.data(), size);
+    m_uploaded_view_projection = view_projection;
+    m_uploaded_models.clear();
+    m_uploaded_models.reserve(m_draws.size());
+    for (const auto &draw : m_draws)
+        m_uploaded_models.push_back(draw.model);
     return stride;
 }
 } // namespace wglib

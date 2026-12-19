@@ -63,6 +63,10 @@ class MeshRenderer
     wgpu::BindGroupLayout m_draw_layout;
     std::optional<DrawBuffer> m_draw_buffer;
     std::vector<std::byte> m_uniform_data;
+    // Inputs behind the last uniform upload. Empty until the first upload
+    // and after the draw buffer is recreated.
+    std::optional<glm::mat4> m_uploaded_view_projection;
+    std::vector<glm::mat4> m_uploaded_models;
 
     auto PreparePipeline(wgpu::TextureFormat format) -> void;
     auto PrepareDepth(uint32_t width, uint32_t height) -> void;

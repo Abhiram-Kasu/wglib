@@ -8,6 +8,8 @@
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/mat3x3.hpp>
+#include <glm/matrix.hpp>
 #include <limits>
 #include <numbers>
 #include <type_traits>
@@ -19,12 +21,19 @@ namespace wglib
 namespace
 {
 constexpr auto depth_format = wgpu::TextureFormat::Depth24Plus;
-using ClipTransform = std::array<float, 16>;
-constexpr uint32_t mvp_size = sizeof(ClipTransform);
+// Matches DrawUniforms in mesh3d.wgsl. mat3x3 columns are padded to 16 bytes.
+struct DrawUniformData
+{
+    std::array<float, 16> mvp;
+    std::array<std::array<float, 4>, 3> normal_matrix;
+};
+constexpr uint32_t draw_uniform_size = sizeof(DrawUniformData);
+static_assert(draw_uniform_size == 112);
 static_assert(sizeof(float) == 4);
 static_assert(std::is_standard_layout_v<MeshVertex> && std::is_trivially_copyable_v<MeshVertex>);
-static_assert(sizeof(MeshVertex) == 24);
-static_assert(offsetof(MeshVertex, position) == 0 && offsetof(MeshVertex, color) == 12);
+static_assert(sizeof(MeshVertex) == 36);
+static_assert(offsetof(MeshVertex, position) == 0 && offsetof(MeshVertex, color) == 12 &&
+              offsetof(MeshVertex, normal) == 24);
 
 auto SquareViewProjection(const Camera3D &camera) -> std::optional<glm::mat4>
 {
@@ -72,7 +81,7 @@ MeshRenderer::MeshRenderer(const wgpu::Device &device) : m_device(device)
     if (m_device.GetLimits(&limits) && limits.minUniformBufferOffsetAlignment != 0)
     {
         const auto alignment = limits.minUniformBufferOffsetAlignment;
-        m_limits.emplace(limits.maxBufferSize, util::divCeil(mvp_size, alignment) * alignment);
+        m_limits.emplace(limits.maxBufferSize, util::divCeil(draw_uniform_size, alignment) * alignment);
     }
 }
 
@@ -85,7 +94,8 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
         indices.size() > m_limits->max_buffer_size / sizeof(uint32_t) ||
         std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
         std::ranges::any_of(vertices, [](const MeshVertex &vertex) {
-            return std::ranges::any_of(vertex.position, [](float component) { return !std::isfinite(component); });
+            const auto finite = [](float component) { return std::isfinite(component); };
+            return !std::ranges::all_of(vertex.position, finite) || !std::ranges::all_of(vertex.normal, finite);
         }))
     {
         util::log("Invalid 3D mesh vertex or index data");
@@ -215,7 +225,8 @@ auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format) -> void
         const wgpu::BindGroupLayoutEntry entry{
             .binding = 0,
             .visibility = wgpu::ShaderStage::Vertex,
-            .buffer = {.type = wgpu::BufferBindingType::Uniform, .hasDynamicOffset = true, .minBindingSize = mvp_size}};
+            .buffer = {.type = wgpu::BufferBindingType::Uniform, .hasDynamicOffset = true,
+                       .minBindingSize = draw_uniform_size}};
         const wgpu::BindGroupLayoutDescriptor desc{.entryCount = 1, .entries = &entry};
         m_draw_layout = m_device.CreateBindGroupLayout(&desc);
     }
@@ -225,6 +236,7 @@ auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format) -> void
     const wgpu::VertexAttribute attributes[] = {
         {.format = wgpu::VertexFormat::Float32x3, .offset = offsetof(MeshVertex, position), .shaderLocation = 0},
         {.format = wgpu::VertexFormat::Float32x3, .offset = offsetof(MeshVertex, color), .shaderLocation = 1},
+        {.format = wgpu::VertexFormat::Float32x3, .offset = offsetof(MeshVertex, normal), .shaderLocation = 2},
     };
     const wgpu::VertexBufferLayout vertices{.stepMode = wgpu::VertexStepMode::Vertex,
                                             .arrayStride = sizeof(MeshVertex),
@@ -280,7 +292,7 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
         const wgpu::BufferDescriptor desc{.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
                                           .size = std::max(size, std::min(previous_size * 2, max_bytes))};
         auto buffer = m_device.CreateBuffer(&desc);
-        const wgpu::BindGroupEntry entry{.binding = 0, .buffer = buffer, .size = mvp_size};
+        const wgpu::BindGroupEntry entry{.binding = 0, .buffer = buffer, .size = draw_uniform_size};
         const wgpu::BindGroupDescriptor bind_desc{.layout = m_draw_layout, .entryCount = 1, .entries = &entry};
         auto bind_group = m_device.CreateBindGroup(&bind_desc);
         m_draw_buffer.emplace(desc.size, std::move(buffer), std::move(bind_group));
@@ -290,8 +302,17 @@ auto MeshRenderer::UploadDraws(const glm::mat4 &view_projection) -> uint32_t
     size_t offset = 0;
     for (const auto &draw : m_draws)
     {
+        DrawUniformData uniforms{};
         const auto mvp = view_projection * draw.model;
-        std::memcpy(m_uniform_data.data() + offset, glm::value_ptr(mvp), mvp_size);
+        std::memcpy(uniforms.mvp.data(), glm::value_ptr(mvp), sizeof(uniforms.mvp));
+        // Normals transform by the inverse transpose so non-uniform scale
+        // does not skew them. A singular model gives non-finite values,
+        // which the shader treats as unlit.
+        const auto normal_matrix = glm::transpose(glm::inverse(glm::mat3{draw.model}));
+        for (glm::length_t column = 0; column < 3; ++column)
+            std::memcpy(uniforms.normal_matrix[column].data(), glm::value_ptr(normal_matrix[column]),
+                        sizeof(glm::vec3));
+        std::memcpy(m_uniform_data.data() + offset, &uniforms, draw_uniform_size);
         offset += stride;
     }
     m_device.GetQueue().WriteBuffer(m_draw_buffer->buffer, 0, m_uniform_data.data(), size);

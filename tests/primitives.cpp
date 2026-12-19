@@ -14,6 +14,20 @@ auto position(const MeshData &mesh, uint32_t index) -> glm::vec3
     return {p[0], p[1], p[2]};
 }
 
+auto normal(const MeshData &mesh, uint32_t index) -> glm::vec3
+{
+    const auto &n = mesh.vertices[index].normal;
+    return {n[0], n[1], n[2]};
+}
+
+auto unit_normals(const MeshData &mesh) -> bool
+{
+    for (uint32_t i = 0; i < mesh.vertices.size(); ++i)
+        if (std::abs(glm::length(normal(mesh, i)) - 1.0f) > 0.00001f)
+            return false;
+    return true;
+}
+
 auto outward_winding(const MeshData &mesh) -> bool
 {
     for (size_t i = 0; i < mesh.indices.size(); i += 3)
@@ -45,7 +59,13 @@ auto cube_is_valid() -> bool
         if (vertex.color != std::array{color.r, color.g, color.b})
             return false;
     }
-    return outward_winding(mesh) && MakeCube(0.0f).vertices.empty() &&
+    // Each face's four vertices share the face normal, pointing outward.
+    for (uint32_t face = 0; face < 6; ++face)
+        for (uint32_t corner = 0; corner < 4; ++corner)
+            if (normal(mesh, face * 4 + corner) != normal(mesh, face * 4) ||
+                glm::dot(normal(mesh, face * 4 + corner), position(mesh, face * 4 + corner)) <= 0.0f)
+                return false;
+    return unit_normals(mesh) && outward_winding(mesh) && MakeCube(0.0f).vertices.empty() &&
            MakeCube(std::numeric_limits<float>::infinity()).vertices.empty();
 }
 
@@ -59,7 +79,8 @@ auto sphere_is_valid() -> bool
     if (sphere.vertices.size() != 2 + slices * (stacks - 1) || sphere.indices.size() != 6 * slices * (stacks - 1))
         return false;
     for (uint32_t i = 0; i < sphere.vertices.size(); ++i)
-        if (std::abs(glm::length(position(sphere, i)) - radius) > 0.00001f)
+        if (std::abs(glm::length(position(sphere, i)) - radius) > 0.00001f ||
+            glm::length(normal(sphere, i) - position(sphere, i) / radius) > 0.00001f)
             return false;
 
     const auto minimum = MakeSphere(radius, glm::vec3{1.0f}, 3, 2);
@@ -90,6 +111,9 @@ auto plane_is_valid() -> bool
         if (glm::cross(b - a, c - a).y <= 0.0f)
             return false;
     }
+    for (uint32_t i = 0; i < plane.vertices.size(); ++i)
+        if (normal(plane, i) != glm::vec3{0.0f, 1.0f, 0.0f})
+            return false;
     return MakePlane({0.0f, 1.0f}).vertices.empty() && MakePlane({1.0f, -1.0f}).vertices.empty();
 }
 
@@ -107,6 +131,12 @@ auto triangle_is_valid() -> bool
     for (size_t i = 0; i < vertices.size(); ++i)
         if (triangle.vertices[i].position != vertices[i].position || triangle.vertices[i].color != vertices[i].color)
             return false;
+    // Zero input normals are filled with the unit face normal.
+    if (!unit_normals(triangle) || normal(triangle, 0) != normal(triangle, 1) ||
+        normal(triangle, 1) != normal(triangle, 2) ||
+        glm::dot(normal(triangle, 0), glm::cross(position(triangle, 1) - position(triangle, 0),
+                                                  position(triangle, 2) - position(triangle, 0))) <= 0.0f)
+        return false;
 
     constexpr auto nan = std::numeric_limits<float>::quiet_NaN();
     return MakeTriangle({0, 0, 0}, {1, 0, 0}, {0, 1, 0}).vertices.size() == 3 &&

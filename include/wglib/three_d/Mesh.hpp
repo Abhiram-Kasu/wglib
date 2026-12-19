@@ -9,6 +9,8 @@ struct MeshVertex
 {
     std::array<float, 3> position;
     std::array<float, 3> color;
+    // Unit length, object space. Zero normals shade as fully ambient.
+    std::array<float, 3> normal;
 };
 
 class MeshRenderer;

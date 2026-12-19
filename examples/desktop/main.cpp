@@ -266,7 +266,7 @@ auto runPrimitiveExample() -> void
     const auto cube = upload(shapes::MakeCube(0.9f, glm::vec3{0.2f, 0.75f, 0.8f}));
     constexpr float radius = 0.5f;
     auto sphere_geometry = shapes::MakeSphere(radius);
-    // A vertex-color gradient makes the curvature visible with the unlit shader.
+    // A vertex-color gradient on top of the diffuse lighting.
     for (auto &vertex : sphere_geometry.vertices)
     {
         const float height = (vertex.position[1] / radius + 1.0f) * 0.5f;
@@ -274,6 +274,7 @@ auto runPrimitiveExample() -> void
     }
     const auto sphere = upload(sphere_geometry);
     const auto plane = upload(shapes::MakePlane({5.0f, 3.0f}, {0.14f, 0.2f, 0.27f}));
+    // Zero normals: MakeTriangle fills in the flat face normal.
     constexpr std::array<wglib::MeshVertex, 3> triangle_vertices{{
         {{-0.55f, -0.5f, 0.0f}, {0.95f, 0.3f, 0.35f}},
         {{0.55f, -0.5f, 0.0f}, {1.0f, 0.7f, 0.2f}},

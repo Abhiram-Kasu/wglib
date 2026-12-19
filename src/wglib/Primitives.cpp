@@ -40,6 +40,16 @@ auto MakeCube(float size, const std::array<glm::vec3, 6> &face_colors) -> MeshDa
         {0, 1, 5, 4},
     }};
 
+    // Face order is +Z, -Z, -X, +X, +Y, -Y.
+    constexpr std::array<std::array<float, 3>, 6> face_normals{{
+        {0.0f, 0.0f, 1.0f},
+        {0.0f, 0.0f, -1.0f},
+        {-1.0f, 0.0f, 0.0f},
+        {1.0f, 0.0f, 0.0f},
+        {0.0f, 1.0f, 0.0f},
+        {0.0f, -1.0f, 0.0f},
+    }};
+
     MeshData mesh;
     mesh.vertices.reserve(24);
     mesh.indices.reserve(36);
@@ -48,7 +58,7 @@ auto MakeCube(float size, const std::array<glm::vec3, 6> &face_colors) -> MeshDa
         const auto color = face_colors[face];
         const auto base = static_cast<uint32_t>(mesh.vertices.size());
         for (const auto corner : faces[face])
-            mesh.vertices.push_back({corners[corner], {color.r, color.g, color.b}});
+            mesh.vertices.push_back({corners[corner], {color.r, color.g, color.b}, face_normals[face]});
         mesh.indices.insert(mesh.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
     }
     return mesh;
@@ -71,7 +81,7 @@ auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks)
     mesh.vertices.reserve(static_cast<size_t>(ring_vertices + 2));
     mesh.indices.reserve(static_cast<size_t>(ring_vertices * 6));
     const std::array rgb{color.r, color.g, color.b};
-    mesh.vertices.push_back({{0.0f, radius, 0.0f}, rgb});
+    mesh.vertices.push_back({{0.0f, radius, 0.0f}, rgb, {0.0f, 1.0f, 0.0f}});
     const double stack_step = std::numbers::pi / stacks;
     const double slice_step = 2.0 * std::numbers::pi / slices;
     for (uint32_t stack = 1; stack < stacks; ++stack)
@@ -82,13 +92,15 @@ auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks)
         for (uint32_t slice = 0; slice < slices; ++slice)
         {
             const double longitude = slice * slice_step;
-            mesh.vertices.push_back({{static_cast<float>(ring_radius * std::cos(longitude)), y,
-                                      static_cast<float>(ring_radius * std::sin(longitude))},
-                                     rgb});
+            const std::array position{static_cast<float>(ring_radius * std::cos(longitude)), y,
+                                      static_cast<float>(ring_radius * std::sin(longitude))};
+            // Sphere normals point straight out from the center.
+            mesh.vertices.push_back(
+                {position, rgb, {position[0] / radius, position[1] / radius, position[2] / radius}});
         }
     }
     const auto south_pole = static_cast<uint32_t>(mesh.vertices.size());
-    mesh.vertices.push_back({{0.0f, -radius, 0.0f}, rgb});
+    mesh.vertices.push_back({{0.0f, -radius, 0.0f}, rgb, {0.0f, -1.0f, 0.0f}});
 
     const auto last_ring = south_pole - slices;
     for (uint32_t slice = 0; slice < slices; ++slice)
@@ -113,11 +125,12 @@ auto MakePlane(glm::vec2 size, glm::vec3 color) -> MeshData
         return {};
 
     const std::array rgb{color.r, color.g, color.b};
+    constexpr std::array up{0.0f, 1.0f, 0.0f};
     return {
-        {{{-half.x, 0.0f, half.y}, rgb},
-         {{half.x, 0.0f, half.y}, rgb},
-         {{half.x, 0.0f, -half.y}, rgb},
-         {{-half.x, 0.0f, -half.y}, rgb}},
+        {{{-half.x, 0.0f, half.y}, rgb, up},
+         {{half.x, 0.0f, half.y}, rgb, up},
+         {{half.x, 0.0f, -half.y}, rgb, up},
+         {{-half.x, 0.0f, -half.y}, rgb, up}},
         {0, 1, 2, 0, 2, 3},
     };
 }
@@ -133,7 +146,13 @@ auto MakeTriangle(const std::array<MeshVertex, 3> &vertices) -> MeshData
     if (!std::isfinite(area_squared) || area_squared <= 0.0)
         return {};
 
-    return {{vertices.begin(), vertices.end()}, {0, 1, 2}};
+    // Keep supplied normals; fill zero ones with the flat face normal.
+    const auto face_normal = glm::vec3{normal / std::sqrt(area_squared)};
+    MeshData mesh{{vertices.begin(), vertices.end()}, {0, 1, 2}};
+    for (auto &vertex : mesh.vertices)
+        if (vertex.normal == std::array<float, 3>{})
+            vertex.normal = {face_normal.x, face_normal.y, face_normal.z};
+    return mesh;
 }
 
 auto MakeTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 color) -> MeshData

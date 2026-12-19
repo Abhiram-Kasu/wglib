@@ -10,12 +10,13 @@ int main()
 {
     wglib::Engine engine({800, 600}, "wglib 3D pyramid");
 
+    // Base normals lean outward; the apex points up. The shader normalizes.
     constexpr std::array<wglib::MeshVertex, 5> vertices{{
-        {{-0.7f, -0.55f, -0.7f}, {0.12f, 0.5f, 1.0f}},
-        {{0.7f, -0.55f, -0.7f}, {0.7f, 0.25f, 0.9f}},
-        {{0.7f, -0.55f, 0.7f}, {0.12f, 0.85f, 0.65f}},
-        {{-0.7f, -0.55f, 0.7f}, {0.1f, 0.4f, 0.85f}},
-        {{0.0f, 0.85f, 0.0f}, {1.0f, 0.85f, 0.3f}},
+        {{-0.7f, -0.55f, -0.7f}, {0.12f, 0.5f, 1.0f}, {-0.6f, 0.5f, -0.6f}},
+        {{0.7f, -0.55f, -0.7f}, {0.7f, 0.25f, 0.9f}, {0.6f, 0.5f, -0.6f}},
+        {{0.7f, -0.55f, 0.7f}, {0.12f, 0.85f, 0.65f}, {0.6f, 0.5f, 0.6f}},
+        {{-0.7f, -0.55f, 0.7f}, {0.1f, 0.4f, 0.85f}, {-0.6f, 0.5f, 0.6f}},
+        {{0.0f, 0.85f, 0.0f}, {1.0f, 0.85f, 0.3f}, {0.0f, 1.0f, 0.0f}},
     }};
     constexpr std::array<uint32_t, 18> indices{0, 1, 2, 0, 2, 3, 1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4};
 

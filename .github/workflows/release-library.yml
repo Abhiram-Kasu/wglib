@@ -78,7 +78,7 @@ jobs:
           fi
 
       - name: Build
-        run: cmake --build build --config Release --target wglib wglib_examples wglib_api_smoke --parallel
+        run: cmake --build build --config Release --target wglib wglib_examples wglib_api_smoke wglib_primitives_test --parallel
 
       - name: Test
         run: ctest --test-dir build --output-on-failure

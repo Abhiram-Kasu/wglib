@@ -34,7 +34,7 @@ class WindowManager
     std::string_view m_title;
     GLFWwindow *m_window = nullptr;
     wgpu::Surface m_surface;
-    wgpu::TextureFormat m_format;
+    wgpu::TextureFormat m_format = wgpu::TextureFormat::Undefined;
 
     // stored device/adapter so surface can be reconfigured on resize
     wgpu::Device m_device;
@@ -48,6 +48,7 @@ class WindowManager
     // Called with the new framebuffer size (physical pixels) on resize
     std::function<void(glm::vec<2, uint32_t>)> m_resize_callback;
 
+    friend class Engine;
     auto configureSurface() -> void;
     auto recomputeTransforms() -> void;
 
@@ -64,7 +65,7 @@ class WindowManager
     static auto onClick(int, int, int) -> void;
     auto onMouseMove() -> void;
 
-    static auto onWindowSizeChanged(GLFWwindow *window, int width, int height) -> void;
+    static auto onFramebufferSizeChanged(GLFWwindow *window, int width, int height) -> void;
 
   public:
     WindowManager(uint32_t width, uint32_t height, std::string_view title, wgpu::Instance &instance,

@@ -6,6 +6,8 @@
 namespace wglib::render_layers
 {
 
+// Draws the texture in a width x height rect in screen pixels, anchored at
+// the top-left corner. Passing the screen size gives a fullscreen quad.
 class TextureRenderLayer : public RenderLayer
 {
   public:

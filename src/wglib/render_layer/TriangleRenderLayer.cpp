@@ -21,7 +21,7 @@ auto TriangleRenderLayer::InitRes(const wgpu::Device &device, wgpu::TextureForma
 
     auto shader_module = util::createShaderModuleFromFile(util::shaderPath("default.wgsl"), device);
     auto vertex_buffer_layout = Vertex::getVertexBufferLayout();
-    auto colorTargetState = wgpu::ColorTargetState{.format = format};
+    auto colorTargetState = wgpu::ColorTargetState{.format = format, .blend = &alphaBlendState};
 
     auto fragmentState = wgpu::FragmentState{.module = shader_module, .targetCount = 1, .targets = &colorTargetState};
 

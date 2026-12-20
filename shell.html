@@ -208,11 +208,11 @@
               const dpr = window.devicePixelRatio || 1;
 
               const intrinsicWidth =
-                  typeof width === "number" && Number.isFinite(width)
+                  Number.isFinite(width) && width > 0
                       ? width
                       : 1280;
               const intrinsicHeight =
-                  typeof height === "number" && Number.isFinite(height)
+                  Number.isFinite(height) && height > 0
                       ? height
                       : 720;
               const aspect = intrinsicWidth / intrinsicHeight;
@@ -248,6 +248,10 @@
             window.addEventListener("resize", () => resizeCanvas());
 
             const STORAGE_KEY = "wgpu_autorun_args";
+            const modeLabels = {
+                6: "3D meshes",
+                7: "3D primitives",
+            };
 
             function saveAndReload(args) {
                 sessionStorage.setItem(STORAGE_KEY, JSON.stringify(args));
@@ -293,7 +297,8 @@
                         const btn = document.createElement("button");
                         btn.className =
                             "mode-btn" + (i === current ? " selected" : "");
-                        btn.textContent = String(i);
+                        btn.setAttribute("aria-pressed", String(i === current));
+                        btn.textContent = modeLabels[i] ?? String(i);
                         btn.addEventListener("click", () =>
                             saveAndReload([String(i)]),
                         );

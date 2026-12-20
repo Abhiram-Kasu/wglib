@@ -30,19 +30,21 @@ void TextureRenderLayer::Render(wgpu::RenderPassEncoder &renderPassEncoder) cons
         return;
     }
     renderPassEncoder.SetPipeline(m_pipeline);
-    renderPassEncoder.SetBindGroup(0, m_bindGroup);
+    // Group 0 is the screen-size uniform, bound by the renderer.
+    renderPassEncoder.SetBindGroup(1, m_bindGroup);
     renderPassEncoder.SetVertexBuffer(0, m_vertexBuffer);
     renderPassEncoder.Draw(4, 1, 0, 0);
 }
 
-void TextureRenderLayer::InitRes(const wgpu::Device &device, wgpu::TextureFormat format, const wgpu::BindGroupLayout &)
+void TextureRenderLayer::InitRes(const wgpu::Device &device, wgpu::TextureFormat format,
+                                 const wgpu::BindGroupLayout &bindGroupLayout)
 {
-    // Vertex buffer
+    // Vertex buffer: screen-space position + tex coord, triangle strip.
     const std::vector<float> vertices = {
-        -1.0f, -1.0f, // bottom-left
-        1.0f,  -1.0f, // bottom-right
-        -1.0f, 1.0f,  // top-left
-        1.0f,  1.0f,  // top-right
+        0.0f,    0.0f,     0.0f, 0.0f, // top-left
+        m_width, 0.0f,     1.0f, 0.0f, // top-right
+        0.0f,    m_height, 0.0f, 1.0f, // bottom-left
+        m_width, m_height, 1.0f, 1.0f, // bottom-right
     };
 
     const auto bufferDesc = wgpu::BufferDescriptor{
@@ -82,24 +84,33 @@ void TextureRenderLayer::InitRes(const wgpu::Device &device, wgpu::TextureFormat
     };
     m_bindGroupLayout = device.CreateBindGroupLayout(&bglDesc);
 
-    // Pipeline layout
+    // Pipeline layout: group 0 is the renderer's screen-size uniform,
+    // group 1 is the texture/sampler pair above.
+    const wgpu::BindGroupLayout bindGroupLayouts[] = {bindGroupLayout, m_bindGroupLayout};
     const auto layoutDesc = wgpu::PipelineLayoutDescriptor{
-        .bindGroupLayoutCount = 1,
-        .bindGroupLayouts = &m_bindGroupLayout,
+        .bindGroupLayoutCount = std::size(bindGroupLayouts),
+        .bindGroupLayouts = bindGroupLayouts,
     };
     const auto pipelineLayout = device.CreatePipelineLayout(&layoutDesc);
 
     // Pipeline
-    const wgpu::VertexAttribute vertexAttrib{
-        .format = wgpu::VertexFormat::Float32x2,
-        .offset = 0,
-        .shaderLocation = 0,
+    const wgpu::VertexAttribute vertexAttribs[] = {
+        {
+            .format = wgpu::VertexFormat::Float32x2,
+            .offset = 0,
+            .shaderLocation = 0,
+        },
+        {
+            .format = wgpu::VertexFormat::Float32x2,
+            .offset = 2 * sizeof(float),
+            .shaderLocation = 1,
+        },
     };
 
     const wgpu::VertexBufferLayout vertexBufferLayout{
-        .arrayStride = 2 * sizeof(float),
-        .attributeCount = 1,
-        .attributes = &vertexAttrib,
+        .arrayStride = 4 * sizeof(float),
+        .attributeCount = std::size(vertexAttribs),
+        .attributes = vertexAttribs,
     };
 
     const wgpu::ColorTargetState colorTarget{

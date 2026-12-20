@@ -3,8 +3,7 @@
 //
 
 #include "CoreRenderer.hpp"
-
-#include <ranges>
+#include "MeshRenderer.hpp"
 
 #include "CoreUtil.hpp"
 #include "webgpu/webgpu_cpp.h"
@@ -13,7 +12,8 @@ namespace wglib
 {
 Renderer::Renderer(const wgpu::Instance &instance, wgpu::Adapter &adapter, wgpu::Device &device,
                    wgpu::TextureFormat format, glm::vec2 screenSize)
-    : m_instance(instance), m_adapter(adapter), m_device(device), m_format(format), m_screen_size(screenSize)
+    : m_instance(instance), m_adapter(adapter), m_device(device), m_format(format),
+      m_mesh_renderer(std::make_unique<MeshRenderer>(device)), m_screen_size(screenSize)
 {
     BindUniforms();
     CreateBindGroupLayout();
@@ -54,12 +54,6 @@ auto Renderer::CreateBindGroup() -> void
 
 auto Renderer::UpdateUniformBuffer() -> void
 {
-    // TODO
-    //  instead need to just write to the uniform buffer
-
-    const wgpu::BufferDescriptor bufferDesc{.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::Uniform,
-                                            .size = sizeof(Uniforms),
-                                            .mappedAtCreation = true};
     if (m_uniforms_dirty)
     {
         m_device.GetQueue().WriteBuffer(m_uniform_buffer, 0, reinterpret_cast<std::byte *>(&m_uniforms),
@@ -68,37 +62,55 @@ auto Renderer::UpdateUniformBuffer() -> void
     }
 }
 
-auto Renderer::Render(wgpu::SurfaceTexture &surfaceTexture) -> void
+auto Renderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle
 {
-    for (auto &layer : m_render_layers)
-    {
+    return m_mesh_renderer->CreateMesh(vertices, indices);
+}
+
+auto Renderer::SetCamera(const Camera3D &camera) -> bool
+{
+    return m_mesh_renderer->SetCamera(camera);
+}
+
+auto Renderer::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void
+{
+    m_mesh_renderer->Draw(mesh, model);
+}
+
+auto Renderer::Render(wgpu::SurfaceTexture &surface_texture) -> void
+{
+    for (const auto &layer : m_render_layers)
         layer->UpdateRes(m_device);
-    }
-
-    wgpu::RenderPassColorAttachment attachment{
-        .view = surfaceTexture.texture.CreateView(), .loadOp = wgpu::LoadOp::Clear, .storeOp = wgpu::StoreOp::Store};
-
-    wgpu::RenderPassDescriptor renderPassDesc{.colorAttachmentCount = 1, .colorAttachments = &attachment};
-
-    auto encoder = m_device.CreateCommandEncoder();
-    auto renderPass = encoder.BeginRenderPass(&renderPassDesc);
-
-    renderPass.SetBindGroup(0, m_bind_group, 0, 0);
-
-    for (auto &layer : m_render_layers)
-    {
-        layer->Render(renderPass);
-    }
-
-    renderPass.End();
-
-    // update uniforms at the end
     UpdateUniformBuffer();
 
-    const auto encoderFinish = encoder.Finish();
-    m_device.GetQueue().Submit(1, &encoderFinish);
+    auto encoder = m_device.CreateCommandEncoder();
+    const auto view = surface_texture.texture.CreateView();
+    const bool rendered_meshes = m_mesh_renderer->Render(encoder, surface_texture.texture, view);
+    if (!rendered_meshes || !m_render_layers.empty())
+    {
+        const auto load_op = rendered_meshes ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
+        const wgpu::RenderPassColorAttachment attachment{
+            .view = view, .loadOp = load_op, .storeOp = wgpu::StoreOp::Store};
+        const wgpu::RenderPassDescriptor desc{.colorAttachmentCount = 1, .colorAttachments = &attachment};
+        auto pass = encoder.BeginRenderPass(&desc);
+        for (const auto &layer : m_render_layers)
+        {
+            // A layer can use its own group 0. Restore the screen uniform for the next layer.
+            pass.SetBindGroup(0, m_bind_group);
+            layer->Render(pass);
+        }
+        pass.End();
+    }
 
+    const auto commands = encoder.Finish();
+    m_device.GetQueue().Submit(1, &commands);
+    DiscardFrame();
+}
+
+auto Renderer::DiscardFrame() -> void
+{
     m_render_layers.clear();
+    m_mesh_renderer->Clear();
 }
 
 auto Renderer::BindUniforms() -> void

@@ -1,8 +1,8 @@
 # wglib
 
-[Try the live WebAssembly demo](https://syrup.abhiram-kasu.workers.dev/r/wglib) — use the numbered controls at the top to switch examples.
+[Try the live WebAssembly demo](https://syrup.abhiram-kasu.workers.dev/r/wglib) — use the mode controls at the top to switch examples.
 
-wglib is a C++23 library for building 2D graphics and GPU-compute applications with WebGPU. The same public API can target a native desktop window or WebAssembly in a browser.
+wglib is a C++23 library for building 2D graphics, 3D mesh rendering, and GPU-compute applications with WebGPU. The same public API can target a native desktop window or WebAssembly in a browser.
 
 The project is distributed as a reusable CMake library. Native builds produce a shared library by default; static native builds and WebAssembly builds are also supported.
 
@@ -69,6 +69,8 @@ The demo runs Conway's Game of Life by default. It also contains several small d
 ./build/wglib_demo 2    Conway's Game of Life
 ./build/wglib_demo 3    triangle rendering
 ./build/wglib_demo 4    mouse interaction test
+./build/wglib_demo 6    rotating 3D meshes with a 2D overlay
+./build/wglib_demo 7    cube, sphere, plane, and triangle gallery
 ```
 
 ## Quick start: WebAssembly
@@ -92,7 +94,7 @@ cd build_web
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser.
+Open <http://localhost:8000/wglib_demo.html> in a WebGPU-capable browser. Select **3D meshes** for the rotating cubes or **3D primitives** for the shape gallery.
 
 ## Use wglib from another CMake project
 
@@ -285,6 +287,50 @@ UpdateRes(const wgpu::Device&)
 ```
 
 `Render` encodes draw calls, `InitRes` creates GPU resources, and `UpdateRes` uploads mutable per-frame data.
+
+### Drawing 3D meshes
+
+The [standalone pyramid example](examples/mesh3d/main.cpp) uses only the core library. It uploads one indexed mesh, sets a camera, and draws the mesh with a rotating model matrix.
+
+```bash
+cmake --build build --target wglib_mesh_example --parallel
+./build/examples/mesh3d/wglib_mesh_example
+```
+
+For WebAssembly, build `wglib_mesh_example` in `build_web` and serve that directory as above. Open `/examples/mesh3d/wglib_mesh_example.html`.
+
+
+Create a mesh once from triangle-list vertices and 32-bit indices. An invalid mesh returns an empty handle. A valid handle can be shared by multiple draws on the same device.
+
+```cpp
+auto mesh = engine.CreateMesh(vertices, indices);
+if (!mesh || !engine.SetCamera({.eye = {0.0f, 0.0f, 3.0f}}))
+    return;
+
+engine.OnUpdate([&](float) {
+    engine.DrawMesh(mesh, glm::mat4{1.0f});
+    engine.Draw(hud);
+});
+```
+
+Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
+
+#### Built-in geometry
+
+Include `<wglib/three_d/Primitives.hpp>` to generate indexed triangle lists.
+
+```cpp
+const auto geometry = wglib::three_d::MakeCube(1.0f, glm::vec3{0.2f, 0.7f, 0.9f});
+const auto cube = engine.CreateMesh(geometry.vertices, geometry.indices);
+```
+
+Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An overload accepts six face colors in +Z, −Z, −X, +X, +Y, −Y order.
+
+`MakeSphere(radius, color, slices, stacks)` creates a sphere centered at the origin with poles on Y. Use at least three slices and two stacks. Fewer subdivisions reduce its vertex and triangle counts.
+
+`MakePlane({width, depth}, color)` creates a rectangle centered in the XZ plane, facing +Y. The renderer culls its back face.
+
+`MakeTriangle(a, b, c, color)` makes a triangle from three points in 3D. Pass an array of three `MeshVertex` values to assign each vertex its own color. The front side follows the supplied winding. Each factory returns empty geometry on invalid input.
 
 ## Compute layers
 

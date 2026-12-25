@@ -26,6 +26,11 @@ struct MeshData
 [[nodiscard]] auto MakeSphere(float radius = 0.5f, glm::vec3 color = glm::vec3{1.0f}, uint32_t slices = 32,
                               uint32_t stacks = 16) -> MeshData;
 
+// Capped cylinders are centered at the origin with the axis on Y.
+// Invalid sizes or fewer than 3 radial segments return empty geometry.
+[[nodiscard]] auto MakeCylinder(float radius = 0.5f, float height = 1.0f, glm::vec3 color = glm::vec3{1.0f},
+                                uint32_t radial_segments = 32) -> MeshData;
+
 // A rectangle centered at the origin in XZ. Its front face points toward +Y.
 [[nodiscard]] auto MakePlane(glm::vec2 size = glm::vec2{1.0f}, glm::vec3 color = glm::vec3{1.0f}) -> MeshData;
 

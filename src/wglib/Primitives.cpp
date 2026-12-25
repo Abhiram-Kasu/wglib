@@ -118,6 +118,65 @@ auto MakeSphere(float radius, glm::vec3 color, uint32_t slices, uint32_t stacks)
     return mesh;
 }
 
+auto MakeCylinder(float radius, float height, glm::vec3 color, uint32_t radial_segments) -> MeshData
+{
+    const float half = height * 0.5f;
+    if (!std::isfinite(radius) || radius <= 0.0f || !std::isfinite(half) || half <= 0.0f || radial_segments < 3)
+        return {};
+    // Side wall takes 6 indices per segment, each cap 3.
+    if (radial_segments > std::numeric_limits<uint32_t>::max() / 12)
+        return {};
+
+    MeshData mesh;
+    const uint64_t vertex_count = 4ULL * radial_segments + 2;
+    if (vertex_count > mesh.vertices.max_size() || 12ULL * radial_segments > mesh.indices.max_size())
+        return {};
+    mesh.vertices.reserve(static_cast<size_t>(vertex_count));
+    mesh.indices.reserve(12ULL * radial_segments);
+
+    const std::array rgb{color.r, color.g, color.b};
+    const double step = 2.0 * std::numbers::pi / radial_segments;
+    const auto rim = [&](uint32_t segment, float y, std::array<float, 3> normal) {
+        const double angle = segment * step;
+        const auto x = static_cast<float>(radius * std::cos(angle));
+        const auto z = static_cast<float>(radius * std::sin(angle));
+        mesh.vertices.push_back({{x, y, z}, rgb, normal});
+    };
+
+    // Side rings first, top then bottom, with radial normals.
+    for (uint32_t segment = 0; segment < radial_segments; ++segment)
+    {
+        const double angle = segment * step;
+        rim(segment, half, {static_cast<float>(std::cos(angle)), 0.0f, static_cast<float>(std::sin(angle))});
+    }
+    for (uint32_t segment = 0; segment < radial_segments; ++segment)
+    {
+        const double angle = segment * step;
+        rim(segment, -half, {static_cast<float>(std::cos(angle)), 0.0f, static_cast<float>(std::sin(angle))});
+    }
+    // Cap rims are duplicated so caps shade flat against the smooth side.
+    const auto top_center = static_cast<uint32_t>(mesh.vertices.size());
+    mesh.vertices.push_back({{0.0f, half, 0.0f}, rgb, {0.0f, 1.0f, 0.0f}});
+    for (uint32_t segment = 0; segment < radial_segments; ++segment)
+        rim(segment, half, {0.0f, 1.0f, 0.0f});
+    const auto bottom_center = static_cast<uint32_t>(mesh.vertices.size());
+    mesh.vertices.push_back({{0.0f, -half, 0.0f}, rgb, {0.0f, -1.0f, 0.0f}});
+    for (uint32_t segment = 0; segment < radial_segments; ++segment)
+        rim(segment, -half, {0.0f, -1.0f, 0.0f});
+
+    for (uint32_t segment = 0; segment < radial_segments; ++segment)
+    {
+        const auto next = (segment + 1) % radial_segments;
+        mesh.indices.insert(mesh.indices.end(),
+                            {segment, next, radial_segments + segment, next, radial_segments + next,
+                             radial_segments + segment});
+        mesh.indices.insert(mesh.indices.end(), {top_center, top_center + 1 + next, top_center + 1 + segment});
+        mesh.indices.insert(mesh.indices.end(),
+                            {bottom_center, bottom_center + 1 + segment, bottom_center + 1 + next});
+    }
+    return mesh;
+}
+
 auto MakePlane(glm::vec2 size, glm::vec3 color) -> MeshData
 {
     const auto half = size * 0.5f;

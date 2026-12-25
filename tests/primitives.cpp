@@ -91,6 +91,60 @@ auto sphere_is_valid() -> bool
            MakeSphere(radius, glm::vec3{1.0f}, std::numeric_limits<uint32_t>::max(), stacks).vertices.empty();
 }
 
+auto cylinder_is_valid() -> bool
+{
+    using wglib::three_d::MakeCylinder;
+    constexpr uint32_t segments = 17;
+    constexpr float radius = 2.0f;
+    constexpr float height = 3.0f;
+    const glm::vec3 color{0.25f, 0.5f, 0.75f};
+    const auto mesh = MakeCylinder(radius, height, color, segments);
+    if (mesh.vertices.size() != 4 * segments + 2 || mesh.indices.size() != 12 * segments)
+        return false;
+    for (const auto &vertex : mesh.vertices)
+        if (vertex.color != std::array{color.r, color.g, color.b})
+            return false;
+
+    // Side rings: on the radius at both height bounds, radial normals.
+    for (uint32_t i = 0; i < 2 * segments; ++i)
+    {
+        const auto point = position(mesh, i);
+        const auto expected_y = i < segments ? height * 0.5f : -height * 0.5f;
+        if (point.y != expected_y || std::abs(std::hypot(point.x, point.z) - radius) > 0.00001f ||
+            glm::length(normal(mesh, i) - glm::vec3{point.x, 0.0f, point.z} / radius) > 0.00001f)
+            return false;
+    }
+    // Caps: center plus duplicated rim, axial normals.
+    const auto top_center = 2 * segments;
+    const auto bottom_center = 3 * segments + 1;
+    if (position(mesh, top_center) != glm::vec3{0.0f, height * 0.5f, 0.0f} ||
+        normal(mesh, top_center) != glm::vec3{0.0f, 1.0f, 0.0f} ||
+        position(mesh, bottom_center) != glm::vec3{0.0f, -height * 0.5f, 0.0f} ||
+        normal(mesh, bottom_center) != glm::vec3{0.0f, -1.0f, 0.0f})
+        return false;
+    for (uint32_t i = 0; i < segments; ++i)
+    {
+        const auto top = position(mesh, top_center + 1 + i);
+        const auto bottom = position(mesh, bottom_center + 1 + i);
+        if (top.y != height * 0.5f || bottom.y != -height * 0.5f ||
+            std::abs(std::hypot(top.x, top.z) - radius) > 0.00001f ||
+            std::abs(std::hypot(bottom.x, bottom.z) - radius) > 0.00001f ||
+            normal(mesh, top_center + 1 + i) != glm::vec3{0.0f, 1.0f, 0.0f} ||
+            normal(mesh, bottom_center + 1 + i) != glm::vec3{0.0f, -1.0f, 0.0f})
+            return false;
+    }
+
+    const auto minimum = MakeCylinder(radius, height, color, 3);
+    constexpr auto nan = std::numeric_limits<float>::quiet_NaN();
+    constexpr auto inf = std::numeric_limits<float>::infinity();
+    return minimum.vertices.size() == 14 && minimum.indices.size() == 36 && unit_normals(mesh) &&
+           outward_winding(mesh) && outward_winding(minimum) && MakeCylinder(0.0f, height).vertices.empty() &&
+           MakeCylinder(-radius, height).vertices.empty() && MakeCylinder(nan, height).vertices.empty() &&
+           MakeCylinder(radius, 0.0f).vertices.empty() && MakeCylinder(radius, -height).vertices.empty() &&
+           MakeCylinder(radius, inf).vertices.empty() && MakeCylinder(radius, height, color, 2).vertices.empty() &&
+           MakeCylinder(radius, height, color, std::numeric_limits<uint32_t>::max()).vertices.empty();
+}
+
 auto plane_is_valid() -> bool
 {
     using wglib::three_d::MakePlane;
@@ -155,6 +209,11 @@ int main()
     if (!sphere_is_valid())
     {
         std::cerr << "Sphere geometry failed validation\n";
+        return 1;
+    }
+    if (!cylinder_is_valid())
+    {
+        std::cerr << "Cylinder geometry failed validation\n";
         return 1;
     }
     if (!plane_is_valid())

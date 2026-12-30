@@ -137,14 +137,19 @@ auto MeshRenderer::SetCamera(const Camera3D &camera) -> bool
     return true;
 }
 
-auto MeshRenderer::Draw(const MeshHandle &mesh, const glm::mat4 &model) -> void
+auto MeshRenderer::Draw(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull) -> void
 {
     if (!mesh || mesh.m_mesh->device.Get() != m_device.Get())
     {
         util::log("3D draw requires a mesh from this device");
         return;
     }
-    m_draws.push_back({mesh.m_mesh, model});
+    if (cull != MeshCullMode::Back && cull != MeshCullMode::Front && cull != MeshCullMode::None)
+    {
+        util::log("Invalid 3D mesh cull mode");
+        return;
+    }
+    m_draws.push_back({mesh.m_mesh, model, cull});
 }
 
 auto MeshRenderer::Clear() -> void
@@ -179,7 +184,7 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
     for (glm::length_t column = 0; column < 4; ++column)
         view_projection[column].x *= inverse_aspect;
 
-    PreparePipeline(target.GetFormat());
+    PreparePipeline(target.GetFormat(), m_draws.front().cull);
     const auto stride = UploadDraws(view_projection);
     if (stride == 0)
         return false;
@@ -194,11 +199,16 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
     const wgpu::RenderPassDescriptor desc{
         .colorAttachmentCount = 1, .colorAttachments = &color, .depthStencilAttachment = &depth};
     auto pass = encoder.BeginRenderPass(&desc);
-    pass.SetPipeline(m_pipeline);
     uint32_t offset = 0;
     const MeshHandle::Mesh *bound_mesh = nullptr;
+    std::optional<MeshCullMode> bound_cull;
     for (const auto &draw : m_draws)
     {
+        if (bound_cull != draw.cull)
+        {
+            pass.SetPipeline(PreparePipeline(target.GetFormat(), draw.cull));
+            bound_cull = draw.cull;
+        }
         const auto *mesh = draw.mesh.get();
         if (mesh != bound_mesh)
         {
@@ -215,10 +225,13 @@ auto MeshRenderer::Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &ta
     return true;
 }
 
-auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format) -> void
+auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format, MeshCullMode cull) -> const wgpu::RenderPipeline &
 {
-    if (m_pipeline && m_color_format == format)
-        return;
+    auto &pipeline = m_pipelines[static_cast<size_t>(cull)];
+    if (pipeline && m_color_format == format)
+        return pipeline;
+    if (m_color_format != format)
+        m_pipelines = {};
 
     if (!m_draw_layout)
     {
@@ -252,11 +265,14 @@ auto MeshRenderer::PreparePipeline(wgpu::TextureFormat format) -> void
         .vertex = {.module = shader, .entryPoint = "vertexMain", .bufferCount = 1, .buffers = &vertices},
         .primitive = {.topology = wgpu::PrimitiveTopology::TriangleList,
                       .frontFace = wgpu::FrontFace::CCW,
-                      .cullMode = wgpu::CullMode::Back},
+                      .cullMode = cull == MeshCullMode::Back    ? wgpu::CullMode::Back
+                                  : cull == MeshCullMode::Front ? wgpu::CullMode::Front
+                                                                : wgpu::CullMode::None},
         .depthStencil = &depth,
         .fragment = &fragment};
-    m_pipeline = m_device.CreateRenderPipeline(&desc);
+    pipeline = m_device.CreateRenderPipeline(&desc);
     m_color_format = format;
+    return pipeline;
 }
 
 auto MeshRenderer::PrepareDepth(uint32_t width, uint32_t height) -> void

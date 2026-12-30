@@ -101,7 +101,7 @@ class Renderer
     [[nodiscard]] auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
         -> MeshHandle;
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
-    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void;
+    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;
 
     auto Render(wgpu::SurfaceTexture &) -> void;
     auto DiscardFrame() -> void;

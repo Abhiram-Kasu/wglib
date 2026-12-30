@@ -189,9 +189,9 @@ auto Engine::SetCamera(const Camera3D &camera) -> bool
     return m_renderer->SetCamera(camera);
 }
 
-auto Engine::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void
+auto Engine::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull) -> void
 {
-    m_renderer->DrawMesh(mesh, model);
+    m_renderer->DrawMesh(mesh, model, cull);
 }
 
 auto Engine::Input() -> const InputManager &

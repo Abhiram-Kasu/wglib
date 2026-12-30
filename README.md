@@ -313,7 +313,7 @@ engine.OnUpdate([&](float) {
 });
 ```
 
-Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque, depth-tested and back-face culled. Existing 2D layers draw over the mesh pass in submission order.
+Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque and depth-tested. Draws are back-face culled by default; pass `wglib::MeshCullMode::None` to `DrawMesh` to draw both sides of a plane or triangle, or `MeshCullMode::Front` to cull front faces instead. Existing 2D layers draw over the mesh pass in submission order.
 
 #### Built-in geometry
 
@@ -328,7 +328,7 @@ Draw the resulting handle with `DrawMesh`. Cubes are centered at the origin. An 
 
 `MakeSphere(radius, color, slices, stacks)` creates a sphere centered at the origin with poles on Y. Use at least three slices and two stacks. Fewer subdivisions reduce its vertex and triangle counts.
 
-`MakePlane({width, depth}, color)` creates a rectangle centered in the XZ plane, facing +Y. The renderer culls its back face.
+`MakePlane({width, depth}, color)` creates a rectangle centered in the XZ plane, facing +Y. Draw it with `MeshCullMode::None` to see it from below.
 
 `MakeTriangle(a, b, c, color)` makes a triangle from three points in 3D. Pass an array of three `MeshVertex` values to assign each vertex its own color. The front side follows the supplied winding. Each factory returns empty geometry on invalid input.
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <glm/mat4x4.hpp>
@@ -19,7 +20,7 @@ class MeshRenderer
 
     auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle;
     auto SetCamera(const Camera3D &camera) -> bool;
-    auto Draw(const MeshHandle &mesh, const glm::mat4 &model) -> void;
+    auto Draw(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull) -> void;
     auto Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &target, const wgpu::TextureView &view) -> bool;
     auto Clear() -> void;
 
@@ -28,6 +29,7 @@ class MeshRenderer
     {
         std::shared_ptr<const MeshHandle::Mesh> mesh;
         glm::mat4 model;
+        MeshCullMode cull;
     };
 
     struct DepthTarget
@@ -59,7 +61,8 @@ class MeshRenderer
 
     std::optional<DepthTarget> m_depth;
     wgpu::TextureFormat m_color_format = wgpu::TextureFormat::Undefined;
-    wgpu::RenderPipeline m_pipeline;
+    // One pipeline per MeshCullMode, rebuilt when the color format changes.
+    std::array<wgpu::RenderPipeline, 3> m_pipelines;
     wgpu::BindGroupLayout m_draw_layout;
     std::optional<DrawBuffer> m_draw_buffer;
     std::vector<std::byte> m_uniform_data;
@@ -68,7 +71,7 @@ class MeshRenderer
     std::optional<glm::mat4> m_uploaded_view_projection;
     std::vector<glm::mat4> m_uploaded_models;
 
-    auto PreparePipeline(wgpu::TextureFormat format) -> void;
+    auto PreparePipeline(wgpu::TextureFormat format, MeshCullMode cull) -> const wgpu::RenderPipeline &;
     auto PrepareDepth(uint32_t width, uint32_t height) -> void;
     auto UploadDraws(const glm::mat4 &view_projection) -> uint32_t;
 };

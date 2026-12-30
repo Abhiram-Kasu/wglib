@@ -83,7 +83,7 @@ class Engine
         -> MeshHandle;
     // Returns false for invalid parameters and keeps the previously accepted camera.
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
-    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void;
+    auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;
 
     auto Input() -> const InputManager &;
 

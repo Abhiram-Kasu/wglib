@@ -13,6 +13,14 @@ struct MeshVertex
     std::array<float, 3> normal;
 };
 
+// Per-draw face culling. None draws both sides, for planes and triangles.
+enum class MeshCullMode
+{
+    Back,
+    Front,
+    None,
+};
+
 class MeshRenderer;
 
 class MeshHandle

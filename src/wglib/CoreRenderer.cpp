@@ -72,9 +72,9 @@ auto Renderer::SetCamera(const Camera3D &camera) -> bool
     return m_mesh_renderer->SetCamera(camera);
 }
 
-auto Renderer::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model) -> void
+auto Renderer::DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull) -> void
 {
-    m_mesh_renderer->Draw(mesh, model);
+    m_mesh_renderer->Draw(mesh, model, cull);
 }
 
 auto Renderer::Render(wgpu::SurfaceTexture &surface_texture) -> void

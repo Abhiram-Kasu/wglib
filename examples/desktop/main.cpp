@@ -290,8 +290,8 @@ auto runPrimitiveExample() -> void
         const auto cube_position = glm::translate(identity, {-1.3f, 0.0f, 0.0f});
         engine.DrawMesh(cube, glm::rotate(cube_position, angle, {0.0f, 1.0f, 0.0f}));
         engine.DrawMesh(sphere, identity);
-        engine.DrawMesh(plane, glm::translate(identity, {0.0f, -0.55f, 0.0f}));
-        engine.DrawMesh(triangle, glm::translate(identity, {1.3f, 0.0f, 0.0f}));
+        engine.DrawMesh(plane, glm::translate(identity, {0.0f, -0.55f, 0.0f}), wglib::MeshCullMode::None);
+        engine.DrawMesh(triangle, glm::translate(identity, {1.3f, 0.0f, 0.0f}), wglib::MeshCullMode::None);
     });
     engine.Start();
 }

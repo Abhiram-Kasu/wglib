@@ -100,6 +100,8 @@ class Renderer
 
     [[nodiscard]] auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
         -> MeshHandle;
+    [[nodiscard]] auto UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
+                                  std::span<const uint32_t> indices) const -> bool;
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
     auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;
 

@@ -72,6 +72,7 @@ struct MeshHandle::Mesh
     wgpu::Device device;
     wgpu::Buffer vertices;
     wgpu::Buffer indices;
+    uint32_t vertex_count;
     uint32_t index_count;
 };
 
@@ -90,6 +91,7 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
 {
     if (!m_limits || vertices.empty() || indices.empty() || indices.size() % 3 != 0 ||
         indices.size() > std::numeric_limits<uint32_t>::max() ||
+        vertices.size() > std::numeric_limits<uint32_t>::max() ||
         vertices.size() > m_limits->max_buffer_size / sizeof(MeshVertex) ||
         indices.size() > m_limits->max_buffer_size / sizeof(uint32_t) ||
         std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
@@ -102,8 +104,8 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
         return {};
     }
 
-    auto vertex_buffer = util::createBuffer<MeshVertex, wgpu::BufferUsage::Vertex>(m_device, vertices.size(), true);
-    auto index_buffer = util::createBuffer<uint32_t, wgpu::BufferUsage::Index>(m_device, indices.size(), true);
+    auto vertex_buffer = util::createBuffer<MeshVertex, wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst>(m_device, vertices.size(), true);
+    auto index_buffer = util::createBuffer<uint32_t, wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst>(m_device, indices.size(), true);
     if (!vertex_buffer || !index_buffer)
         return {};
 
@@ -119,8 +121,29 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
 
     MeshHandle handle;
     handle.m_mesh = std::make_shared<MeshHandle::Mesh>(MeshHandle::Mesh{
-        m_device, std::move(vertex_buffer), std::move(index_buffer), static_cast<uint32_t>(indices.size())});
+        m_device, std::move(vertex_buffer), std::move(index_buffer), static_cast<uint32_t>(vertices.size()),
+        static_cast<uint32_t>(indices.size())});
     return handle;
+}
+
+auto MeshRenderer::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
+                              std::span<const uint32_t> indices) const -> bool
+{
+    if (!mesh || mesh.m_mesh->device.Get() != m_device.Get() || vertices.size() != mesh.m_mesh->vertex_count ||
+        indices.size() != mesh.m_mesh->index_count ||
+        std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
+        std::ranges::any_of(vertices, [](const MeshVertex &vertex) {
+            const auto finite = [](float component) { return std::isfinite(component); };
+            return !std::ranges::all_of(vertex.position, finite) || !std::ranges::all_of(vertex.normal, finite);
+        }))
+    {
+        util::log("Mesh update requires the same vertex and index counts as creation");
+        return false;
+    }
+    auto queue = m_device.GetQueue();
+    queue.WriteBuffer(mesh.m_mesh->vertices, 0, vertices.data(), vertices.size_bytes());
+    queue.WriteBuffer(mesh.m_mesh->indices, 0, indices.data(), indices.size_bytes());
+    return true;
 }
 
 auto MeshRenderer::SetCamera(const Camera3D &camera) -> bool

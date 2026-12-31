@@ -184,6 +184,11 @@ auto Engine::CreateMesh(std::span<const MeshVertex> vertices, std::span<const ui
     return m_renderer->CreateMesh(vertices, indices);
 }
 
+auto Engine::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
+                        std::span<const uint32_t> indices) const -> bool
+{
+    return m_renderer->UpdateMesh(mesh, vertices, indices);
+}
 auto Engine::SetCamera(const Camera3D &camera) -> bool
 {
     return m_renderer->SetCamera(camera);

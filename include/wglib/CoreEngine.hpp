@@ -81,6 +81,9 @@ class Engine
     // Mesh data is uploaded during creation. Invalid geometry returns an empty handle.
     [[nodiscard]] auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const
         -> MeshHandle;
+    // In-place update; counts must match creation. Returns false and uploads nothing otherwise.
+    [[nodiscard]] auto UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
+                                  std::span<const uint32_t> indices) const -> bool;
     // Returns false for invalid parameters and keeps the previously accepted camera.
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
     auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;

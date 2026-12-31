@@ -67,6 +67,11 @@ auto Renderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<const 
     return m_mesh_renderer->CreateMesh(vertices, indices);
 }
 
+auto Renderer::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
+                          std::span<const uint32_t> indices) const -> bool
+{
+    return m_mesh_renderer->UpdateMesh(mesh, vertices, indices);
+}
 auto Renderer::SetCamera(const Camera3D &camera) -> bool
 {
     return m_mesh_renderer->SetCamera(camera);

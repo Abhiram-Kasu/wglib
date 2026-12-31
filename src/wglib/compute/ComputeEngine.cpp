@@ -20,6 +20,9 @@ auto ComputeEngine::Compute(Engine &engine) -> void
 
         auto commandEncoder = m_device.CreateCommandEncoder();
         task.layer->Compute(commandEncoder, queue, engine);
+        const auto commands = commandEncoder.Finish();
+        queue.Submit(1, &commands);
+        task.layer->OnSubmitted(queue);
 
         queue.OnSubmittedWorkDone(wgpu::CallbackMode::AllowProcessEvents,
                                   [callback = std::move(task.onComplete), keepAlive = std::move(task.layer)](

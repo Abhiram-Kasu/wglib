@@ -397,8 +397,8 @@ protected:
   void ComputeImpl(wgpu::CommandEncoder& encoder,
                    wgpu::Queue& queue,
                    wglib::Engine& engine) override {
-    // Upload inputs, encode the WGSL compute pass, submit it, and
-    // asynchronously prepare the result.
+    // Upload inputs and encode the WGSL compute pass. The engine
+    // finishes and submits the encoder; do not submit it yourself.
   }
 
   std::vector<float> getResultImpl() override {
@@ -413,7 +413,7 @@ private:
 The three protected methods have distinct responsibilities:
 
 1. `InitImpl` runs once and allocates GPU resources.
-2. `ComputeImpl` runs for each queued execution and submits GPU work.
+2. `ComputeImpl` runs for each queued execution and encodes GPU work. The engine finishes and submits the encoder, then calls the optional `OnSubmittedImpl(queue)` hook, where readback mapping should start.
 3. `getResultImpl` returns the value passed to the completion callback.
 
 WGSL files can be loaded with `wglib::util::shaderPath("my_shader.wgsl")` and `wglib::util::createShaderModuleFromFile(...)`. Native applications normally run with a `shaders/` directory beside the executable or from the installed layout. The WebAssembly build packages shaders into the Emscripten virtual filesystem under `/src/shaders/`.

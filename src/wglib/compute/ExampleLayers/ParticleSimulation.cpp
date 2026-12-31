@@ -175,8 +175,6 @@ auto ParticleSimulationLayer::ComputeImpl(wgpu::CommandEncoder &encoder, wgpu::Q
     computePass.DispatchWorkgroups(util::divCeil<uint32_t>(m_uniforms.ballCount, 64));
     computePass.End();
 
-    const auto commandBuffer = encoder.Finish();
-    queue.Submit(1, &commandBuffer);
 
     std::swap(m_bg1, m_bg2);
     m_using_buffer_1 = not m_using_buffer_1;

@@ -92,7 +92,7 @@ auto ConwaysGameOfLifeComputeLayer::InitImpl(wgpu::Device &device) -> void
     m_bindGroupIndex = 0;
 } // namespace wglib::compute::example_layers
 
-auto ConwaysGameOfLifeComputeLayer::ComputeImpl(wgpu::CommandEncoder &encoder, wgpu::Queue &queue, Engine &engine)
+auto ConwaysGameOfLifeComputeLayer::ComputeImpl(wgpu::CommandEncoder &encoder, wgpu::Queue &, Engine &engine)
     -> void
 {
 
@@ -103,8 +103,6 @@ auto ConwaysGameOfLifeComputeLayer::ComputeImpl(wgpu::CommandEncoder &encoder, w
     computePass.DispatchWorkgroups(util::divCeil(static_cast<size_t>(m_size.x), 8uz),
                                    util::divCeil(static_cast<size_t>(m_size.y), 8uz));
     computePass.End();
-    const auto commandBuffer = encoder.Finish();
-    queue.Submit(1, &commandBuffer);
     Swap();
     m_bindGroupIndex ^= 1;
 }

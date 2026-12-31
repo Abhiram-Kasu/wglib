@@ -38,6 +38,7 @@ template <size_t numItems> class ExampleLayer : public ComputeLayer<std::optiona
         std::vector<float> results;
         std::atomic<bool> ready{false};
         std::atomic<bool> pending{false};
+        bool encoded{false};
     };
     std::shared_ptr<Readback> m_readback = std::make_shared<Readback>();
 
@@ -70,6 +71,7 @@ template <size_t numItems> class ExampleLayer : public ComputeLayer<std::optiona
     }
     auto InitImpl(wgpu::Device &) -> void override;
     auto ComputeImpl(wgpu::CommandEncoder &e, wgpu::Queue &, Engine &engine) -> void override;
+    auto OnSubmittedImpl(wgpu::Queue &) -> void override;
 };
 
 template <size_t numItems> auto ExampleLayer<numItems>::initItems() -> void
@@ -125,6 +127,7 @@ auto ExampleLayer<numItems>::ComputeImpl(wgpu::CommandEncoder &e, wgpu::Queue &q
         return;
     }
     m_readback->ready.store(false, std::memory_order_release);
+    m_readback->encoded = true;
 
     // Upload input data to buffer
     queue.WriteBuffer(m_initalBuffer, 0, m_items.data(), m_items.size() * sizeof(float));
@@ -141,9 +144,13 @@ auto ExampleLayer<numItems>::ComputeImpl(wgpu::CommandEncoder &e, wgpu::Queue &q
 
     // Copy result buffer to staging buffer for CPU readback
     e.CopyBufferToBuffer(m_ResultBuffer, 0, m_readback->staging, 0, m_items.size() * sizeof(float));
+}
 
-    const auto commandBuffer = e.Finish();
-    queue.Submit(1, &commandBuffer);
+template <size_t numItems> auto ExampleLayer<numItems>::OnSubmittedImpl(wgpu::Queue &) -> void
+{
+    if (!m_readback->encoded)
+        return;
+    m_readback->encoded = false;
 
     m_readback->staging.MapAsync(
         wgpu::MapMode::Read, 0, m_readback->staging.GetSize(), wgpu::CallbackMode::AllowSpontaneous,

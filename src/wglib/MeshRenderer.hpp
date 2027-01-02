@@ -21,6 +21,8 @@ class MeshRenderer
     auto CreateMesh(std::span<const MeshVertex> vertices, std::span<const uint32_t> indices) const -> MeshHandle;
     auto UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
                     std::span<const uint32_t> indices) const -> bool;
+    auto UpdateMeshVertices(const MeshHandle &mesh, size_t vertex_offset,
+                            std::span<const MeshVertex> vertices) const -> bool;
     auto SetCamera(const Camera3D &camera) -> bool;
     auto Draw(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull) -> void;
     auto Render(wgpu::CommandEncoder &encoder, const wgpu::Texture &target, const wgpu::TextureView &view) -> bool;

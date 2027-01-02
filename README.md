@@ -313,6 +313,8 @@ engine.OnUpdate([&](float) {
 });
 ```
 
+For deforming geometry, `engine.UpdateMeshVertices(mesh, vertex_offset, vertices)` rewrites a contiguous range of vertices in place and leaves the indices unchanged. The offset plus the vertex count must fit within the vertex count from creation, and positions and normals must be finite; otherwise it returns `false` and uploads nothing. `engine.UpdateMesh(mesh, vertices, indices)` replaces both buffers and requires the same vertex and index counts as creation.
+
 Use `wglib::MeshVertex` for local-space positions and RGB vertex colors. The camera looks from `eye` toward `target` in a right-handed world, with `up` defaulting to +Y. Field of view is in radians. Each draw copies its model matrix, and a camera setting persists across frames. If `SetCamera` rejects a camera, the previous valid camera stays active. Meshes are opaque and depth-tested. Draws are back-face culled by default; pass `wglib::MeshCullMode::None` to `DrawMesh` to draw both sides of a plane or triangle, or `MeshCullMode::Front` to cull front faces instead. Existing 2D layers draw over the mesh pass in submission order.
 
 #### Built-in geometry

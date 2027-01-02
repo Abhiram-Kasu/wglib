@@ -1,5 +1,6 @@
 #pragma once
 #include <concepts>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <span>
@@ -102,6 +103,8 @@ class Renderer
         -> MeshHandle;
     [[nodiscard]] auto UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
                                   std::span<const uint32_t> indices) const -> bool;
+    [[nodiscard]] auto UpdateMeshVertices(const MeshHandle &mesh, size_t vertex_offset,
+                                          std::span<const MeshVertex> vertices) const -> bool;
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
     auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;
 

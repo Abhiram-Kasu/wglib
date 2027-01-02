@@ -189,6 +189,12 @@ auto Engine::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vert
 {
     return m_renderer->UpdateMesh(mesh, vertices, indices);
 }
+
+auto Engine::UpdateMeshVertices(const MeshHandle &mesh, size_t vertex_offset,
+                                std::span<const MeshVertex> vertices) const -> bool
+{
+    return m_renderer->UpdateMeshVertices(mesh, vertex_offset, vertices);
+}
 auto Engine::SetCamera(const Camera3D &camera) -> bool
 {
     return m_renderer->SetCamera(camera);

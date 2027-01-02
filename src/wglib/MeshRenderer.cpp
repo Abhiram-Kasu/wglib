@@ -1,4 +1,5 @@
 #include "MeshRenderer.hpp"
+#include "MeshVertexUpdate.hpp"
 
 #include <algorithm>
 #include <array>
@@ -95,10 +96,7 @@ auto MeshRenderer::CreateMesh(std::span<const MeshVertex> vertices, std::span<co
         vertices.size() > m_limits->max_buffer_size / sizeof(MeshVertex) ||
         indices.size() > m_limits->max_buffer_size / sizeof(uint32_t) ||
         std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
-        std::ranges::any_of(vertices, [](const MeshVertex &vertex) {
-            const auto finite = [](float component) { return std::isfinite(component); };
-            return !std::ranges::all_of(vertex.position, finite) || !std::ranges::all_of(vertex.normal, finite);
-        }))
+        !detail::HasFiniteMeshVertices(vertices))
     {
         util::log("Invalid 3D mesh vertex or index data");
         return {};
@@ -132,10 +130,7 @@ auto MeshRenderer::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex
     if (!mesh || mesh.m_mesh->device.Get() != m_device.Get() || vertices.size() != mesh.m_mesh->vertex_count ||
         indices.size() != mesh.m_mesh->index_count ||
         std::ranges::any_of(indices, [count = vertices.size()](uint32_t index) { return index >= count; }) ||
-        std::ranges::any_of(vertices, [](const MeshVertex &vertex) {
-            const auto finite = [](float component) { return std::isfinite(component); };
-            return !std::ranges::all_of(vertex.position, finite) || !std::ranges::all_of(vertex.normal, finite);
-        }))
+        !detail::HasFiniteMeshVertices(vertices))
     {
         util::log("Mesh update requires the same vertex and index counts as creation");
         return false;
@@ -143,6 +138,21 @@ auto MeshRenderer::UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex
     auto queue = m_device.GetQueue();
     queue.WriteBuffer(mesh.m_mesh->vertices, 0, vertices.data(), vertices.size_bytes());
     queue.WriteBuffer(mesh.m_mesh->indices, 0, indices.data(), indices.size_bytes());
+    return true;
+}
+
+auto MeshRenderer::UpdateMeshVertices(const MeshHandle &mesh, size_t vertex_offset,
+                                      std::span<const MeshVertex> vertices) const -> bool
+{
+    if (!mesh || mesh.m_mesh->device.Get() != m_device.Get() ||
+        !detail::IsValidMeshVertexUpdate(mesh.m_mesh->vertex_count, vertex_offset, vertices))
+    {
+        util::log("Mesh vertex update range is outside the mesh or contains non-finite data");
+        return false;
+    }
+    if (!vertices.empty())
+        m_device.GetQueue().WriteBuffer(mesh.m_mesh->vertices, vertex_offset * sizeof(MeshVertex), vertices.data(),
+                                        vertices.size_bytes());
     return true;
 }
 

@@ -84,6 +84,9 @@ class Engine
     // In-place update; counts must match creation. Returns false and uploads nothing otherwise.
     [[nodiscard]] auto UpdateMesh(const MeshHandle &mesh, std::span<const MeshVertex> vertices,
                                   std::span<const uint32_t> indices) const -> bool;
+    // Vertices-only in-place update at vertex_offset; indices unchanged. False uploads nothing.
+    [[nodiscard]] auto UpdateMeshVertices(const MeshHandle &mesh, size_t vertex_offset,
+                                          std::span<const MeshVertex> vertices) const -> bool;
     // Returns false for invalid parameters and keeps the previously accepted camera.
     [[nodiscard]] auto SetCamera(const Camera3D &camera) -> bool;
     auto DrawMesh(const MeshHandle &mesh, const glm::mat4 &model, MeshCullMode cull = MeshCullMode::Back) -> void;
